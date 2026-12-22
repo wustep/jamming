@@ -649,9 +649,9 @@ export const bass: Rig = {
             />
           ))}
           {/* the machine heads, two a side, and the scroll */}
-          <path d="M-5 -116.5 h-4.6 M-5 -124 h-4.6 M5 -117.5 h4.6 M5 -125 h4.6" stroke="#6d6a75" strokeWidth={1.8} strokeLinecap="round" />
-          {([[-10.4, -116.5], [-10.4, -124], [10.4, -117.5], [10.4, -125]] as const).map(([x, y]) => (
-            <Cup key={y} x={x} y={y} r={2} ink="#6d6a75" fill="#e3e2ea" />
+          <path d="M-4.6 -116.5 h-2.8 M-4.6 -124 h-2.8 M4.6 -117.5 h2.8 M4.6 -125 h2.8" stroke="#6d6a75" strokeWidth={1.8} strokeLinecap="round" />
+          {([[-7.9, -116.5], [-7.9, -124], [7.9, -117.5], [7.9, -125]] as const).map(([x, y]) => (
+            <Cup key={y} x={x} y={y} r={1.8} ink="#6d6a75" fill="#e3e2ea" />
           ))}
           <path d="M-4 -112 L-4.8 -129 L4.8 -129 L4 -112 Z" fill="#9a5424" stroke={WOOD_INK} strokeWidth={1.4} strokeLinejoin="round" />
           <Scroll x={0} y={-134} r={6.2} fill="#9a5424" />

@@ -620,7 +620,10 @@ function deer(): AnimalArt {
         {/* a gentle egg of a head, narrowing to the muzzle */}
         <S d="M120 66 C88 66 70 88 72 112 C74 138 98 156 120 156 C142 156 166 138 168 112 C170 88 152 66 120 66 Z" ink={ink} base={tint(fill, 0.3)} hatch={fill} seed={sd(a, "head")} />
         <S d={ellipsePath(120, 136, 19, 15)} ink={mix(ink, cream, 0.35)} base={cream} seed={sd(a, "muz")} w={1.4} />
-        <L d="M104 88 q-6 6 -4 14 M136 88 q6 6 4 14" ink={mix(ink, fill, 0.4)} seed={sd(a, "brow")} w={1.1} />
+        {/* the fawn spots again, on the crown: clear of the eyebrows, which come and go below them */}
+        {([[111, 80], [120, 86], [129, 80]] as const).map(([x, y]) => (
+          <ellipse key={x} cx={x} cy={y} rx={2.8} ry={2.2} fill={cream} opacity={0.85} />
+        ))}
       </>
     ),
     front: <Nose x={120} y={129} rx={7.6} ry={5.6} c="#3a2418" />,

@@ -227,8 +227,14 @@ export class Puppet {
     const peak = playing && s.featured && energy >= 0.88 && s.active.length > 0;
     const wantOh = !f.look.mouthCovered && (accent || peak) && pose.grin < 0.1 ? 1 : 0;
     r.oh += (wantOh - r.oh) * approach(dt, wantOh ? 0.04 : 0.16);
+    // (a chord is one stroke, however many notes are in it)
     let quick = 0;
-    for (const o of s.recent) if (o.age < 0.7) quick++;
+    let since = -1;
+    for (const o of s.recent) {
+      if (o.age >= 0.7) continue;
+      if (o.age - since > 0.02) quick++;
+      since = o.age;
+    }
     const focus = playing && quick >= 5 && motion.bliss < 0.5 ? 1 : 0;
     // a soloist reaching for the top of their range lifts their brows with it
     const top = INSTRUMENTS[instrument].solo?.[1] ?? INSTRUMENTS[instrument].sweet[1];
