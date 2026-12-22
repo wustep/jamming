@@ -1,4 +1,5 @@
 import { bowLine, bowsLines } from "./bowing";
+import { blowsLines, breathLine } from "./breath";
 import { feelOf, playLine } from "./playing";
 import { colorLine } from "./patterns/signatures";
 import { DYNAMIC_ENERGY, newMemory, type BarCtx, type PlayerMemory } from "./context";
@@ -434,11 +435,13 @@ export function realize(o: RealizeOptions): RealizeResult {
       }
     }
   }
-  // a violinist plays the line through: joined up, slurred under the bow, swelling with the phrase
+  // a violinist plays the line through: joined up, slurred under the bow, swelling with the
+  // phrase; a horn player does it on the breath, tonguing what isn't slurred
   for (const m of members) {
-    if (!bowsLines(m.instrument)) continue;
+    const play = bowsLines(m.instrument) ? bowLine : blowsLines(m.instrument) ? breathLine : null;
+    if (!play) continue;
     const roleAt = (beat: number) => plan[Math.floor(beat / beats + 1e-9)]?.roles[m.id];
-    parts[m.id] = bowLine(parts[m.id], { beats, tempo: frame.tempo, style: frame.style, roleAt, seed: o.seed });
+    parts[m.id] = play(parts[m.id], { beats, tempo: frame.tempo, style: frame.style, roleAt, seed: o.seed });
   }
   return { parts, issues, ms: performance.now() - t0, featuredByBar };
 }

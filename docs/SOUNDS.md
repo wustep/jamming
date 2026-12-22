@@ -42,6 +42,12 @@ The MIDI.js samples run about three seconds, so a whole note at a slow tempo wou
 
 The MusyngKite loops are our own. goldst.dev's loop the trumpet over 1.5 to 9 ms (under ten cycles, never a whole number of them) shared across several notes, so every trumpet note held past about half a second turned into a buzz at another pitch (up to three octaves off). Some of its sax and flute loops do the same, and its violin loops step 8 dB every sixth of a second. `scripts/soundfont-loops.py` decodes each note, finds the sustain from the envelope, and picks the loop (0.5 to 1.6 s, late in the sustain, between rising zero crossings) whose ends meet in level and whose waveform carries on across the join. Rerun it (macOS, needs `afconvert`) if a sample set changes; `packs.test.ts` checks every note in each instrument's range has a loop.
 
+## Lines
+
+The violin, the cello, the trumpet, the sax, the trombone, the clarinet and the flute play the same MusyngKite notes through their own voice (`src/audio/line.ts`), where a planner decides how each note starts, swells, joins and ends: `bowed.ts` for the strings, `blown.ts` for the horns. If it can't load, the plain soundfont plays.
+
+Two things about the samples are measured as they load. Some take a while to speak (the flute up to 200 ms, the trombone and the cello up to 300), so a joined note is entered just before it does. And they were recorded a few notes at a time, so a scale would step up or down where the recordings change (8 dB in the middle of the cello, 6 at the top of the trombone): each note is brought level with its neighbours (`evenOut`). `DEFAULT_VOLUME` is matched with both in place.
+
 ## Notation fonts
 
 The chart is engraved by VexFlow in Petaluma and Petaluma Script (Steinberg's handwritten SMuFL fonts, SIL Open Font License 1.1). `public/fonts/petaluma.woff2` and `petaluma-script.woff2` are the files VexFlow 5 bundles, extracted so the page loads `vexflow/core` and these two instead of the full entry's six inlined fonts. If they don't load, the full entry is fetched and the chart falls back to Bravura and Academico.

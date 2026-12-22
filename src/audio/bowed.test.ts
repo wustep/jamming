@@ -1,9 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { BOWED_VOICES, BowedVoice, noteMidi, parseMidiJs, planBow, velGain, type BowPlan, type BowedNote } from "./bowed";
+import { planBow, planCello } from "./bowed";
+import { LINE_VOICES, LineVoice, noteMidi, parseMidiJs, velGain, type LineNote, type NotePlan } from "./line";
 
-const note = (dur: number, extra: Partial<BowedNote> = {}): BowedNote => ({ time: 10, dur, pitch: 76, vel: 0.7, ...extra });
-const plan = (n: BowedNote, o: Partial<Parameters<typeof planBow>[1]> = {}) => planBow(n, { join: "fresh", prevPitch: null, nextIn: null, nextSlur: false, style: "pop", ...o });
-const levelAt = (p: BowPlan, t: number) => {
+const note = (dur: number, extra: Partial<LineNote> = {}): LineNote => ({ time: 10, dur, pitch: 76, vel: 0.7, ...extra });
+const plan = (n: LineNote, o: Partial<Parameters<typeof planBow>[1]> = {}) => planBow(n, { join: "fresh", prevPitch: null, nextIn: null, nextSlur: false, style: "pop", ...o });
+const levelAt = (p: NotePlan, t: number) => {
   const e = p.env;
   if (t <= e[0][0]) return e[0][1];
   for (let i = 1; i < e.length; i++) if (t <= e[i][0]) return e[i - 1][1] + ((e[i][1] - e[i - 1][1]) * (t - e[i - 1][0])) / (e[i][0] - e[i - 1][0]);
@@ -11,7 +12,7 @@ const levelAt = (p: BowPlan, t: number) => {
 };
 
 /** Never a click: times go forward, the level never jumps, and it's at 0 before the sample stops. */
-function clickFree(p: BowPlan) {
+function clickFree(p: NotePlan) {
   const e = p.env;
   for (let i = 1; i < e.length; i++) {
     const dt = e[i][0] - e[i - 1][0];
@@ -93,6 +94,17 @@ describe("the violin's voice", () => {
       expect(s.slide.from).toBeGreaterThan(-700);
       expect(s.slide.tau).toBeLessThan(0.06);
     }
+  });
+
+  it("the cello skips its samples' slow starts, fading up from silence where it comes in", () => {
+    for (const [join, d] of [["fresh", 1.5], ["fresh", 0.3], ["change", 0.4]] as const) {
+      const p = planCello(note(d), { join, prevPitch: null, nextIn: null, nextSlur: false, style: "swing" });
+      expect(p.env[0]).toEqual([0, 0]);
+      expect(p.lead).toBeGreaterThan(0);
+      clickFree(p);
+    }
+    // the violin's speak fast enough: it plays them from the top
+    expect(plan(note(0.3)).lead).toBeUndefined();
   });
 
   it("staccato is short and its release is still a ramp", () => {
@@ -186,7 +198,7 @@ describe("the violin's voice, played", () => {
   const voice = () => {
     const ctx = new FakeCtx();
     const buffer = { duration: 4 } as AudioBuffer;
-    const v = new BowedVoice(ctx as unknown as BaseAudioContext, new Node() as unknown as AudioNode, new Map([[76, { buffer }]]));
+    const v = new LineVoice(ctx as unknown as BaseAudioContext, new Node() as unknown as AudioNode, new Map([[76, { buffer }]]), { plan: planBow, vibratoHz: 5.6 });
     return { ctx, v };
   };
 
@@ -205,14 +217,14 @@ describe("the violin's voice, played", () => {
     }
   });
 
-  it(`never rings more than ${BOWED_VOICES} notes at once: the oldest fades out (it isn't cut off)`, () => {
+  it(`never rings more than ${LINE_VOICES} notes at once: the oldest fades out (it isn't cut off)`, () => {
     const { ctx, v } = voice();
     // long notes struck close together, each still ringing when the next comes
     for (let i = 0; i < 10; i++) v.play(planBow({ time: 1 + i * 0.05, dur: 2, pitch: 76, vel: 0.7 }, { join: "fresh", prevPitch: null, nextIn: null, nextSlur: false, style: "pop" }));
     for (let k = 0; k < 10; k++) {
       const at = 1 + k * 0.05 + 0.04;
       const ringing = ctx.sources.filter((s) => s.start <= at && s.stop > at);
-      expect(ringing.length).toBeLessThanOrEqual(BOWED_VOICES);
+      expect(ringing.length).toBeLessThanOrEqual(LINE_VOICES);
     }
     // a voice let go early ramps down from where it was
     const cut = ctx.sources[0].env.events;
@@ -236,7 +248,7 @@ describe("the violin's voice, played", () => {
 describe("the violin's voice, played along", () => {
   it("holds a note until it's let go, then releases it with a fade", () => {
     const ctx = new FakeCtx();
-    const v = new BowedVoice(ctx as unknown as BaseAudioContext, new Node() as unknown as AudioNode, new Map([[76, { buffer: { duration: 4 } as AudioBuffer }]]));
+    const v = new LineVoice(ctx as unknown as BaseAudioContext, new Node() as unknown as AudioNode, new Map([[76, { buffer: { duration: 4 } as AudioBuffer }]]), { plan: planBow, vibratoHz: 5.6 });
     const stop = v.hold(76, 0.8, 0);
     const ev = () => ctx.sources[0].env.events;
     // the bow sets in from silence, and nothing lets it go on its own for a long while
