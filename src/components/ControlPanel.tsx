@@ -307,18 +307,18 @@ export function ControlPanel() {
           />
         ))}
         {members.length < 6 && free.length > 0 && (
-          // a finger-sized button leaves room of its own round each face: seven fit across a phone
-          <div className="mt-xs flex flex-wrap items-center gap-xxs pointer-coarse:gap-zero" role="group" aria-label="Invite to the band">
+          // whoever isn't playing waits in one row, however many there are: they stand a little closer
+          <div className="waiting-room mt-xs" role="group" aria-label="Invite to the band">
             {free.map((a: AnimalId) => (
               <button
                 key={a}
                 type="button"
                 onClick={() => setMembers([...members, { id: a, animal: a, name: ANIMALS[a].name, instrument: ANIMALS[a].defaultInstrument }])}
-                className="pick tap rounded-full p-xxs"
+                className="pick tap rounded-full py-xxs"
                 title={`Invite ${ANIMALS[a].name} the ${ANIMALS[a].species}`}
                 aria-label={`Invite ${ANIMALS[a].name}`}
               >
-                <AnimalPortrait animal={a} size={30} />
+                <AnimalPortrait animal={a} size={34} />
               </button>
             ))}
           </div>

@@ -327,6 +327,26 @@ body {
   }
 }
 
+/* the animals waiting to be asked: always one row, each with an even share of it. A finger's height
+   on a phone, and up to a finger's width: ten of them stand closer than seven. */
+.waiting-room {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 3rem);
+}
+.waiting-room > button {
+  min-width: 0;
+}
+.waiting-room svg {
+  max-width: 100%;
+  height: auto;
+  transition: transform var(--motion-duration) var(--motion-easing);
+}
+/* pick me */
+.waiting-room > button:hover svg {
+  transform: translateY(calc(-1 * var(--space-xxs))) rotate(-5deg);
+}
+
 /* the drawn stage behind the band (stage/Scenery.tsx): its colour runs out toward the form strip,
    like a page that wasn't filled to the edge. The still drawing and each moving part are layers of
    their own, so nothing here is repainted while the band plays. */
@@ -675,6 +695,9 @@ body {
   .key-dialog[open],
   .sheet-dialog[open] {
     animation: none;
+  }
+  .waiting-room > button:hover svg {
+    transform: none;
   }
   /* menus still fade, but don't grow; buttons don't shrink on press */
   .menu-paper {

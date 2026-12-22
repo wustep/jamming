@@ -56,6 +56,7 @@ Rough outlines take their stroke widths from `--border-s/m/l` (`RoughStyle.weigh
 | Pinned paper | `.director-card`, `.sticky-note`, `.bubble` | neutral-1 or color-6 fill, edge as `--border-shadow-m` (box-shadow, no native border), shadow-s/m |
 | Scenery | `.scenery` (`stage/Scenery.tsx`), `.on-scenery` | the drawn stage behind the band, one per style: washes of light, the drawing, the parts that move, and the paper's tooth over them (`.scenery-tooth`). Words that stand on it keep a halo of neutral-1. Each part is moved by transform and opacity only, and holds its quiet pose for `prefers-reduced-motion` |
 | Spotlight | `.spotlight` (`Stage.tsx`) | behind the soloist, never over them: a soft halo and a pool of light at their feet, in color-2 let down with neutral-1 |
+| Waiting room | `.waiting-room` (`ControlPanel.tsx`) | the animals who aren't playing, in one row whatever their number; each has an even share of it, up to 3rem |
 | Underlined field | `.sketch-select`, `.sketch-input` | inset bottom edge in ink at border-m; focus turns it into a color-3 border-l |
 
 ## Conversion record
