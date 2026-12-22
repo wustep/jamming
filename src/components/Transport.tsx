@@ -512,7 +512,7 @@ export function SavedJams() {
   if (!saved.length) return null;
   return (
     <div>
-      <h2 className="type-section mb-xs">Saved</h2>
+      <h2 className="type-label mb-xs">Saved</h2>
       <ol className="space-y-xxs">
         {saved.map((entry) => {
           const c = savedConfig(entry);
@@ -560,10 +560,12 @@ export function Takes() {
   const current = useTroop((s) => s.current);
   const select = useTroop((s) => s.selectTake);
   const remove = useTroop((s) => s.deleteTake);
+  const beside = useTroop((s) => s.saved.length > 0);
   if (!takes.length) return null;
   return (
     <div>
-      <h2 className="type-section mb-xs">Takes</h2>
+      {/* the tab says it already, unless the saved jams are listed too */}
+      {beside && <h2 className="type-label mb-xs">Takes</h2>}
       <ol className="space-y-xxs">
         {takes.map((t, i) => (
           <li key={t.id} className="group flex items-start gap-xxs">

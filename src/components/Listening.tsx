@@ -99,10 +99,7 @@ export function Listening() {
   const open = live >= 0 ? live : picked?.take === score.id ? picked.i : firstTune;
 
   return (
-    <section aria-labelledby="listening-heading">
-      <h2 id="listening-heading" className="type-section mb-xs">
-        How it’s built
-      </h2>
+    <div>
       {idea && (
         // one idea to learn from this take: what it's called, who plays it, where, and a way to hear it
         <div className="mb-s flex items-start gap-xxs">
@@ -179,6 +176,6 @@ export function Listening() {
           );
         })}
       </ol>
-    </section>
+    </div>
   );
 }

@@ -56,7 +56,7 @@ function MemberRow({ m, members, onChange, onRemove }: { m: Member; members: Mem
           {m.name}
         </div>
         <RoughButton seed={`inst-${m.id}`} className="tap px-xs py-xxs text-s" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={`Choose ${m.name}'s instrument`}>
-          <span className="inline-flex items-center gap-xxs whitespace-nowrap">
+          <span className="flex items-center gap-xxs whitespace-nowrap">
             <InstrumentIcon instrument={m.instrument} size={20} />
             {INSTRUMENTS[m.instrument].name}
           </span>
@@ -307,7 +307,8 @@ export function ControlPanel() {
           />
         ))}
         {members.length < 6 && free.length > 0 && (
-          <div className="mt-xs flex flex-wrap items-center gap-xxs" role="group" aria-label="Invite to the band">
+          // a finger-sized button leaves room of its own round each face: seven fit across a phone
+          <div className="mt-xs flex flex-wrap items-center gap-xxs pointer-coarse:gap-zero" role="group" aria-label="Invite to the band">
             {free.map((a: AnimalId) => (
               <button
                 key={a}

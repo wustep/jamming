@@ -48,10 +48,10 @@ Rough outlines take their stroke widths from `--border-s/m/l` (`RoughStyle.weigh
 
 | Role | Where | Treatment |
 | --- | --- | --- |
-| Section heading | `.type-section`: Band talk, Takes, The chart | brand heavy, xl |
-| Field label | `.type-label`: panel fields, player names, notes | brand heavy, l |
+| Section heading | `.type-section`: the dialogs' titles | brand heavy, xl |
+| Field label | `.type-label`: panel fields, player names, notes, the notebook's tabs | brand heavy, l |
 | Quiet text action | `.text-action`: “peek under the hood”, “fold it up”, “show” | muted text, dotted underline, small motion to ink on hover |
-| Pick row / toggle | `.pick` + `data-selected`: takes, instrument picker, debug tabs, invite, mute | hover: neutral-9-transparent wash; selected: color-2-transparent highlighter |
+| Pick row / toggle | `.pick` + `data-selected`: takes, instrument picker, the notebook's tabs (`Notebook.tsx`), debug tabs, invite, mute | hover: neutral-9-transparent wash; selected: color-2-transparent highlighter |
 | Rough button | `RoughButton` tones | **plain**: hover is a color-2 hatch, selected is a color-2-transparent wash under a border-l outline (no hatch lines through the label). **primary / go**: solid color-1 / color-4 wash, on-accent label, border-l. **quiet**: neutral washes |
 | Pinned paper | `.director-card`, `.sticky-note`, `.bubble` | neutral-1 or color-6 fill, edge as `--border-shadow-m` (box-shadow, no native border), shadow-s/m |
 | Scenery | `.scenery` (`stage/Scenery.tsx`), `.on-scenery` | the drawn stage behind the band, one per style; words that stand on it keep a halo of neutral-1 |
