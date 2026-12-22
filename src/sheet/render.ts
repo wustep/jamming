@@ -3,7 +3,7 @@
 import type * as VexNS from "vexflow";
 import type { StaveNote as StaveNoteT, Stave as StaveT, Tuplet as TupletT, Beam as BeamT, Voice as VoiceT } from "vexflow";
 import { chordText, drumKeys, spell, TPB, type Token } from "./expand";
-import { LABEL_W, rowRange, STAFF_H, type ClefName, type SheetModel, type StaffSpec } from "./model";
+import { keyOf, LABEL_W, rowRange, STAFF_H, type ClefName, type SheetModel, type StaffSpec } from "./model";
 
 export type VF = typeof VexNS;
 
@@ -28,7 +28,7 @@ export interface RowGeom {
 
 const REST_KEY: Record<ClefName, string> = { treble: "b/4", bass: "d/3", tenor: "a/3", percussion: "b/4" };
 
-function makeNote(vf: VF, t: Token, staff: StaffSpec, model: SheetModel, clef: ClefName): StaveNoteT {
+function makeNote(vf: VF, t: Token, staff: StaffSpec, spelling: SheetModel["spelling"], clef: ClefName): StaveNoteT {
   const { StaveNote, Dot } = vf;
   if (t.kind === "rest") {
     const n = new StaveNote({
@@ -42,7 +42,7 @@ function makeNote(vf: VF, t: Token, staff: StaffSpec, model: SheetModel, clef: C
     if (t.dots && !t.fullBar) Dot.buildAndAttach([n], { all: true });
     return n;
   }
-  const keys = staff.drums ? drumKeys(t.pitches) : t.pitches.map((p) => spell(clampPitch(p), model.spelling).key);
+  const keys = staff.drums ? drumKeys(t.pitches) : t.pitches.map((p) => spell(clampPitch(p), spelling).key);
   const n = new StaveNote({
     keys,
     duration: t.dur,
@@ -92,6 +92,7 @@ function buildColumn(vf: VF, model: SheetModel, row: number, bar: number, rowSta
   const { Stave, Voice, Beam, Tuplet, Accidental, Fraction, BarlineType } = vf;
   const { staffs, bpb } = model;
   const isFirstRow = row === 0;
+  const key = keyOf(model, bar);
   const col: Cell[] = [];
   staffs.forEach((staff, si) => {
     const clef = staff.rowClef?.[row] ?? staff.clef;
@@ -99,12 +100,12 @@ function buildColumn(vf: VF, model: SheetModel, row: number, bar: number, rowSta
     stave.setDefaultLedgerLineStyle({ strokeStyle: INK, lineWidth: 1.3 });
     if (rowStart) {
       stave.addClef(clef);
-      if (!staff.drums) stave.addKeySignature(model.keySpec);
+      if (!staff.drums) stave.addKeySignature(key.keySpec);
       if (isFirstRow) stave.addTimeSignature(`${bpb}/4`);
     }
     if (bar === model.bars - 1) stave.setEndBarType(BarlineType.END);
     const tokens = staff.bars[bar]?.tokens ?? [];
-    const notes = tokens.map((t) => makeNote(vf, t, staff, model, clef));
+    const notes = tokens.map((t) => makeNote(vf, t, staff, key.spelling, clef));
 
     // Tuplets per triplet beat (must exist before the voice counts ticks).
     const tuplets: TupletT[] = [];
@@ -126,7 +127,7 @@ function buildColumn(vf: VF, model: SheetModel, row: number, bar: number, rowSta
     voice.setStave(stave);
     if (!staff.drums) {
       try {
-        Accidental.applyAccidentals([voice], model.keySpec);
+        Accidental.applyAccidentals([voice], key.keySpec);
       } catch {
         /* exotic spelling; skip accidentals for this bar */
       }
@@ -181,15 +182,15 @@ export function measureChart(vf: VF, model: SheetModel): ChartMeasure {
       minW.push(160);
     }
   }
-  const begOf = (row: number) => {
-    const col = buildColumn(vf, model, row, 0, true);
+  const begOf = (row: number, bar = 0) => {
+    const col = buildColumn(vf, model, row, bar, true);
     if (!col.length) return 12;
     Stave.formatBegModifiers(col.map((c) => c.stave));
     return Math.max(...col.map((c) => c.stave.getNoteStartX() - c.stave.getX()));
   };
   const plainCol = buildColumn(vf, model, 1, Math.min(1, model.bars - 1), false);
   const plain = plainCol[0] ? plainCol[0].stave.getNoteStartX() - plainCol[0].stave.getX() : 12;
-  return { minW, begFirst: begOf(0), beg: begOf(1), plain };
+  return { minW, begFirst: begOf(0), beg: model.lift ? Math.max(begOf(1), begOf(1, model.lift.bar)) : begOf(1), plain };
 }
 
 /** Air on top of a bar's tightest width: the formatter spreads notes by duration and pads the
@@ -209,20 +210,21 @@ export function systemWidth(m: ChartMeasure, first: number, end: number): number
 
 /**
  * Break the chart into systems the way an engraver would: each system takes as many bars
- * (up to `maxPerRow`) as fit in `width`. Returns the first bar of each system.
+ * (up to `maxPerRow`) as fit in `width`. Returns the first bar of each system. A key change (`at`)
+ * starts a system, where its new signature is written.
  */
-export function breakSystems(m: ChartMeasure, width: number, maxPerRow: number): number[] {
+export function breakSystems(m: ChartMeasure, width: number, maxPerRow: number, at?: number): number[] {
   const starts: number[] = [];
   let first = 0;
   while (first < m.minW.length) {
     starts.push(first);
     let end = first + 1;
-    while (end < m.minW.length && end - first < maxPerRow && systemWidth(m, first, end + 1) <= width) end++;
+    while (end < m.minW.length && end !== at && end - first < maxPerRow && systemWidth(m, first, end + 1) <= width) end++;
     first = end;
   }
   // don't leave the final bar alone on its own system when the one before can spare a bar
   const k = starts.length - 1;
-  if (k >= 1 && m.minW.length - starts[k] === 1 && starts[k] - starts[k - 1] >= 3) starts[k]--;
+  if (k >= 1 && m.minW.length - starts[k] === 1 && starts[k] !== at && starts[k] - starts[k - 1] >= 3) starts[k]--;
   return starts;
 }
 

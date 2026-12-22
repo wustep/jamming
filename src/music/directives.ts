@@ -207,8 +207,10 @@ function realizeRaw(ctx: BarCtx, text: string): DirectiveResult {
       const played = Number.isFinite(src) && src >= 0 && src < ctx.bar ? ctx.playedIn(src) : null;
       if (played?.length) {
         // the same notes, at this bar's dynamic (an out head can be louder or softer than the head)
+        // (and up with the band, when the key has changed since)
         const lift = dynamicLift(ctx.energy, ctx.energyIn(src));
-        const notes = played.map((n) => ({ ...n, vel: Math.min(1, n.vel * lift) }));
+        const up = ctx.liftOf(ctx.bar) - ctx.liftOf(src);
+        const notes = played.map((n) => ({ ...n, pitch: n.pitch + up, vel: Math.min(1, n.vel * lift) }));
         ctx.mem.lastPitch = notes[notes.length - 1].pitch;
         ctx.mem.phrase = null;
         return done(notes);
@@ -225,7 +227,10 @@ function realizeRaw(ctx: BarCtx, text: string): DirectiveResult {
       const std = getStandard(ctx.standard);
       const [slo, shi] = ctx.inst.solo ?? ctx.inst.sweet;
       const which = args[0] === "pickup" ? "pickup" : parseInt(args[0] ?? "", 10) - 1;
-      let notes = std ? tuneBar(std, which, ctx.key.tonic, ctx.beats, (slo + shi) / 2, ctx.inst.range, { alone: args.includes("alone"), stop: args.includes("stop") }) : null;
+      let notes = std ? tuneBar(std, which, ctx.home.tonic, ctx.beats, (slo + shi) / 2, ctx.inst.range, { alone: args.includes("alone"), stop: args.includes("stop") }) : null;
+      // after a key change the whole tune goes up with the band (its pickup is already in the new key)
+      const up = ctx.liftOf(ctx.bar + (which === "pickup" ? 1 : 0));
+      if (up) notes = notes?.map((n) => ({ ...n, pitch: n.pitch + up })) ?? null;
       const cutAt = std && args.includes("cut") ? pickupStart(std, ctx.beats) : null;
       if (notes && cutAt !== null) notes = notes.filter((n) => n.start < cutAt - 1e-6).map((n) => ({ ...n, dur: Math.min(n.dur, cutAt - n.start) }));
       if (notes && !notes.length && which !== "pickup") return done([]);

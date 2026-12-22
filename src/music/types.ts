@@ -250,6 +250,14 @@ export interface Frame {
   slots: Record<string, Role>[];
   /** Bars of rhythm-section intro before a standard's first chorus (the form starts after them). */
   intro?: number;
+  /** The key change into the last chorus: from `bar` on, everything is `semis` higher, in `key`. */
+  lift?: Lift;
+}
+
+export interface Lift {
+  bar: number;
+  semis: number;
+  key: KeySig;
 }
 
 /** One generated, playable chart. */

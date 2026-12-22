@@ -11,7 +11,7 @@ import { getPreset } from "./presets";
 import { getStandard } from "./standards";
 import { STYLES, swingAt } from "./styles";
 import { mod, pcOf } from "./theory";
-import type { Frame, Member, Motif, Score, StyleId, TroopSettings } from "./types";
+import type { Frame, Member, Motif, NoteEvent, Score, StyleId, TroopSettings } from "./types";
 
 export function defaultSettings(members: Member[]): TroopSettings {
   const style = STYLES.swing;
@@ -83,16 +83,31 @@ export function takeTitle(style: StyleId, standard: string | null, preset?: stri
   return `${getPreset(preset)?.name ?? STYLES[style].name}${tune ? ` · ${tune}` : ""}`;
 }
 
+/** The furthest a key change goes up: a whole step. */
+const MOST_LIFT = 2;
+
+/** How far the tune can go up before its top note runs off the leader's instrument (semitones). */
+function headroom(frame: Frame, members: Member[], parts: Record<string, NoteEvent[]>): number {
+  const leader = members.find((m) => m.id === frame.leaderId);
+  if (!leader) return 0;
+  const lead = (bar: number) => frame.slots[bar]?.[leader.id] === "lead" && bar < (frame.lift?.bar ?? frame.bars);
+  const top = Math.max(0, ...(parts[leader.id] ?? []).filter((n) => lead(Math.floor(n.start / frame.meter.beats + 1e-9))).map((n) => n.pitch));
+  return INSTRUMENTS[leader.instrument].range[1] - top;
+}
+
 /** The stub band: plays a full chart with no model calls. Same settings + seed = same take. */
-export function generateLocal(settings: TroopSettings, members: Member[]): LocalResult {
+export function generateLocal(settings: TroopSettings, members: Member[], lifts = MOST_LIFT): LocalResult {
   const t0 = performance.now();
-  const frame = buildFrame(settings, members);
+  const frame = buildFrame(settings, members, { lifts });
   const t1 = performance.now();
   const rng = makeRng(settings.seed);
   const motif = motifForFrame(frame, members, rng.fork("motif"));
   const plan = planLocal(frame, members, motif, rng.fork("plan"));
   const t2 = performance.now();
   const res = realize({ frame, members, plan, motif, seed: settings.seed });
+  // a tune already at the top of the horn has no step left to go up: a smaller one, or none
+  const room = frame.lift ? headroom(frame, members, res.parts) : lifts;
+  if (frame.lift && frame.lift.semis > room) return generateLocal(settings, members, Math.max(0, room));
   const style = STYLES[settings.style];
   const score: Score = {
     id: newScoreId(),
