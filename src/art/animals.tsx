@@ -26,8 +26,12 @@ export const ANCHOR = {
 export interface FaceSpec {
   eyes: [Pt, Pt];
   eyeR: number;
-  /** Eye whites / rings drawn behind pupils. */
+  /** The whites' radius, for an animal whose pupils would be lost in a dark mask. */
   sclera?: number;
+  /** The line of a shut eye, when the pencil wouldn't show there (inside a mask). */
+  lidInk?: string;
+  /** What a puffed cheek is made of, when it isn't the fur's own colour (a white muzzle). */
+  cheek?: string;
   mouth: Pt;
   mouthStyle: "smile" | "wide" | "w" | "bunny" | "none";
   /** Mouth line colour, when it isn't the pencil. */
@@ -55,6 +59,8 @@ export interface AnimalArt {
   ears?: [Swinger<EarKind>, Swinger<EarKind>];
   tail?: Swinger<TailKind>;
   front?: ReactNode; // drawn over eyes (beaks, noses, trunks)
+  /** The same with a horn at the mouth: an elephant lifts its trunk out of the way. */
+  windFront?: ReactNode;
   face: FaceSpec;
   /** Foot color (feet are drawn by the sprite so they can tap). */
   feet?: string;
@@ -139,7 +145,7 @@ function bear(): AnimalArt {
         <S d={ellipsePath(120, 129, 22, 16)} ink={ink} base="#f3dcbd" hatch="#e2bb8f" seed={sd(a, "muz")} gap={4} w={1.5} />
       </>
     ),
-    front: <S d={ellipsePath(120, 121, 7, 5)} ink={PENCIL} base={PENCIL} seed={sd(a, "nose")} w={1.4} />,
+    front: <Nose x={120} y={121} rx={7.6} ry={5.6} />,
     face: { eyes: [{ x: 100, y: 104 }, { x: 140, y: 104 }], eyeR: 5.5, mouth: { x: 120, y: 133 }, mouthStyle: "w", blush: [{ x: 86, y: 124 }, { x: 154, y: 124 }] },
   };
 }
@@ -241,8 +247,8 @@ function fox(): AnimalArt {
         <S d="M68 112 Q90 156 120 150 Q150 156 172 112 Q148 128 120 122 Q92 128 68 112 Z" ink={mix(ink, white, 0.3)} base={white} seed={sd(a, "mask")} w={1.4} />
       </>
     ),
-    front: <S d={ellipsePath(120, 126, 6, 4.5)} ink={PENCIL} base={PENCIL} seed={sd(a, "nose")} w={1.2} />,
-    face: { eyes: [{ x: 100, y: 106 }, { x: 140, y: 106 }], eyeR: 5.5, mouth: { x: 120, y: 136 }, mouthStyle: "w", blush: [{ x: 84, y: 124 }, { x: 156, y: 124 }] },
+    front: <Nose x={120} y={126} rx={6.6} ry={5} />,
+    face: { eyes: [{ x: 100, y: 106 }, { x: 140, y: 106 }], eyeR: 5.5, mouth: { x: 120, y: 136 }, mouthStyle: "w", cheek: white, blush: [{ x: 84, y: 124 }, { x: 156, y: 124 }] },
   };
 }
 
@@ -350,6 +356,19 @@ function bunny(): AnimalArt {
 function elephant(): AnimalArt {
   const a: AnimalId = "elephant";
   const { ink, fill } = ANIMALS[a];
+  // the trunk grows out of the face, so it's outlined down its two sides and not across the top
+  const trunk = (d: string, key: string) => (
+    <>
+      <S d={`${d} Z`} ink={ink} base={tint(fill, 0.3)} hatch={fill} noStroke seed={sd(a, key)} />
+      <L d={d} ink={ink} seed={sd(a, key + "o")} w={2.1} rough={0.6} />
+    </>
+  );
+  const tusks = (
+    <>
+      <S d="M102 132 q-5 9 1 15 q5 -5 6 -14 Z" ink={mix(ink, "#fff", 0.1)} base="#fffdf4" seed={sd(a, "tl")} w={1.3} rough={0.5} />
+      <S d="M138 132 q5 9 -1 15 q-5 -5 -6 -14 Z" ink={mix(ink, "#fff", 0.1)} base="#fffdf4" seed={sd(a, "tr")} w={1.3} rough={0.5} />
+    </>
+  );
   return {
     back: null,
     body: bodyAndFeet(a, ink, fill, "#dbe7ee"),
@@ -382,13 +401,23 @@ function elephant(): AnimalArt {
     ),
     front: (
       <>
-        <S d="M104 136 q-6 8 -2 12" ink={ink} base="#fffdf4" seed={sd(a, "tl")} w={1.2} />
-        <S d="M136 136 q6 8 2 12" ink={ink} base="#fffdf4" seed={sd(a, "tr")} w={1.2} />
-        <S d="M110 116 C108 136 102 148 88 150 C80 151 79 143 85 142 C94 141 112 138 130 116 Z" ink={ink} base={tint(fill, 0.3)} hatch={fill} seed={sd(a, "trunk")} />
-        <L d="M106 128 q4 2 8 0 M101 138 q4 2 8 0" ink={ink} seed={sd(a, "tw")} w={1.1} />
+        {tusks}
+        {/* hanging, its tip curled up to one side */}
+        {trunk("M108 113 C109 129 106 139 98 143 C92 146 89 143 90 137 C90 131 80 131 79 138 C77 151 88 158 101 155 C119 151 131 135 132 113", "hang")}
+        <L d="M110 126 q9 4 19 1 M107 136 q8 5 17 4 M101 144 q5 5 10 8" ink={ink} seed={sd(a, "tw")} w={1.1} op={0.75} />
+        <path d="M81.5 134.5 q3 -2.6 6 0" stroke={ink} strokeWidth={1.4} fill="none" strokeLinecap="round" />
       </>
     ),
-    face: { eyes: [{ x: 102, y: 104 }, { x: 138, y: 104 }], eyeR: 5, mouth: { x: 120, y: 134 }, mouthStyle: "none", blush: [{ x: 90, y: 124 }, { x: 150, y: 124 }] },
+    // a mouthpiece at the mouth: the trunk swings up beside the face, trumpeting along
+    windFront: (
+      <>
+        {tusks}
+        {trunk("M110 114 C109 120 102 122 94 119 C84 115 80 107 80 95 C80 89 70 88 69 95 C67 114 76 129 92 134 C110 139 129 131 132 114", "lift")}
+        <L d="M117 122 q4 5 3 11 M103 124 q-1 5 -4 11 M89 120 q-4 4 -8 7 M81 108 q-5 1 -10 4" ink={ink} seed={sd(a, "twl")} w={1.1} op={0.75} />
+        <path d="M71.5 92.5 q3 -2.2 6 0" stroke={ink} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+      </>
+    ),
+    face: { eyes: [{ x: 102, y: 104 }, { x: 138, y: 104 }], eyeR: 5.3, mouth: { x: 121, y: 138 }, mouthStyle: "none", blush: [{ x: 90, y: 124 }, { x: 150, y: 124 }] },
   };
 }
 
@@ -407,7 +436,7 @@ function penguin(): AnimalArt {
       </>
     ),
     front: <S d="M112 122 L128 122 L120 132 Z" ink="#a4561a" base="#f0a13a" seed={sd(a, "beak")} w={1.3} />,
-    face: { eyes: [{ x: 103, y: 110 }, { x: 137, y: 110 }], eyeR: 5.5, mouth: { x: 120, y: 132 }, mouthStyle: "none", blush: [{ x: 92, y: 126 }, { x: 148, y: 126 }] },
+    face: { eyes: [{ x: 103, y: 110 }, { x: 137, y: 110 }], eyeR: 5.5, mouth: { x: 120, y: 132 }, mouthStyle: "none", cheek: white, blush: [{ x: 92, y: 126 }, { x: 148, y: 126 }] },
   };
 }
 
@@ -466,7 +495,7 @@ function sheep(): AnimalArt {
     front: <L d="M115 130 q5 4 10 0 M120 132 v4" ink={PENCIL} seed={sd(a, "nose")} w={1.8} />,
     feet: "#4a3a2e",
     paw: "#5a4636",
-    face: { eyes: [{ x: 105, y: 115 }, { x: 135, y: 115 }], eyeR: 5.2, mouth: { x: 120, y: 141 }, mouthStyle: "w", blush: [{ x: 99, y: 132 }, { x: 141, y: 132 }] },
+    face: { eyes: [{ x: 105, y: 115 }, { x: 135, y: 115 }], eyeR: 5.2, mouth: { x: 120, y: 141 }, mouthStyle: "w", cheek: mix(face, "#fff", 0.3), blush: [{ x: 99, y: 132 }, { x: 141, y: 132 }] },
   };
 }
 
@@ -526,9 +555,9 @@ function raccoon(): AnimalArt {
         <L d="M120 82 V98" ink={mask} seed={sd(a, "stripe")} w={3} />
       </>
     ),
-    front: <S d={ellipsePath(120, 128, 6, 4.5)} ink={PENCIL} base={PENCIL} seed={sd(a, "nose")} w={1.2} />,
-    // white pupils' rings so the eyes read inside the mask
-    face: { eyes: [{ x: 98, y: 110 }, { x: 142, y: 110 }], eyeR: 5.5, sclera: 8, mouth: { x: 120, y: 139 }, mouthStyle: "w", blush: [{ x: 86, y: 130 }, { x: 154, y: 130 }] },
+    front: <Nose x={120} y={128} rx={6.6} ry={5} />,
+    // whites round the pupils, so the eyes read inside the mask
+    face: { eyes: [{ x: 97, y: 111 }, { x: 143, y: 111 }], eyeR: 5, sclera: 8.2, lidInk: "#f6f3ec", cheek: white, mouth: { x: 120, y: 139 }, mouthStyle: "w", blush: [{ x: 86, y: 130 }, { x: 154, y: 130 }] },
   };
 }
 
@@ -554,7 +583,7 @@ function deer(): AnimalArt {
             [154, 192],
           ] as const
         ).map(([x, y], i) => (
-          <S key={i} d={ellipsePath(x, y, 3.6, 2.8)} ink={mix(ink, cream, 0.5)} base={cream} seed={sd(a, "sp" + i)} w={1} />
+          <ellipse key={i} cx={x} cy={y} rx={3.4} ry={2.7} fill={cream} opacity={0.9} />
         ))}
       </>
     ),
@@ -594,7 +623,7 @@ function deer(): AnimalArt {
         <L d="M104 88 q-6 6 -4 14 M136 88 q6 6 4 14" ink={mix(ink, fill, 0.4)} seed={sd(a, "brow")} w={1.1} />
       </>
     ),
-    front: <S d={ellipsePath(120, 129, 7, 5)} ink={PENCIL} base="#3a2418" seed={sd(a, "nose")} w={1.3} />,
+    front: <Nose x={120} y={129} rx={7.6} ry={5.6} c="#3a2418" />,
     face: { eyes: [{ x: 101, y: 110 }, { x: 139, y: 110 }], eyeR: 6, mouth: { x: 120, y: 141 }, mouthStyle: "w", blush: [{ x: 90, y: 128 }, { x: 150, y: 128 }] },
   };
 }
@@ -611,9 +640,35 @@ export function animalArt(a: AnimalId): AnimalArt {
   return v;
 }
 
+/** A round nose with a glint on it: drawn clean, since a crayon line this small only scribbles. */
+function Nose({ x, y, rx, ry, c = PENCIL }: { x: number; y: number; rx: number; ry: number; c?: string }) {
+  return (
+    <>
+      <path d={`M${x} ${y + ry} C${x - rx * 0.6} ${y + ry} ${x - rx} ${y + ry * 0.2} ${x - rx} ${y - ry * 0.3} C${x - rx} ${y - ry} ${x - rx * 0.5} ${y - ry} ${x} ${y - ry} S${x + rx} ${y - ry} ${x + rx} ${y - ry * 0.3} C${x + rx} ${y + ry * 0.2} ${x + rx * 0.6} ${y + ry} ${x} ${y + ry} Z`} fill={c} />
+      <path d={`M${x - rx * 0.45} ${y - ry * 0.42} q${rx * 0.35} ${-ry * 0.28} ${rx * 0.75} ${-ry * 0.08}`} stroke="#fffdf4" strokeWidth={1.5} strokeOpacity={0.75} fill="none" strokeLinecap="round" />
+    </>
+  );
+}
+
 /** Blush patches: hatched pink, like a crayon scribble. */
 export function Blush({ at, seed }: { at: Pt; seed: number }) {
   return <S d={ellipsePath(at.x, at.y, 9, 5.5)} ink={BLUSH} hatch={BLUSH} noStroke seed={seed} gap={2.2} angle={-30} hatchW={1.6} />;
+}
+
+/** A pupil, on (0, 0): dark, with the light caught high on one side and a little of it back below. */
+export function Pupil({ r }: { r: number }) {
+  return (
+    <>
+      <ellipse rx={r} ry={r * 1.1} fill={PENCIL} />
+      <circle cx={-r * 0.32} cy={-r * 0.38} r={r * 0.34} fill="#fffdf4" />
+      <circle cx={r * 0.36} cy={r * 0.46} r={r * 0.15} fill="#fffdf4" opacity={0.7} />
+    </>
+  );
+}
+
+/** The white round a pupil, on (0, 0). */
+export function Sclera({ r }: { r: number }) {
+  return <ellipse rx={r} ry={r * 1.04} fill="#fffdf4" />;
 }
 
 export function mouthPath(style: FaceSpec["mouthStyle"], m: Pt): string | null {

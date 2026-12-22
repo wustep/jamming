@@ -102,3 +102,26 @@ describe("Spring", () => {
     expect(s.x).toBe(x);
   });
 });
+
+describe("asked for less motion", () => {
+  const travel = (calm: boolean, at: (t: number) => MemberFrameState, cheer = false) => {
+    const m = new Motion(SPEC);
+    m.calm = calm;
+    if (cheer) m.cheer(3);
+    const ys = run(m, 0, 6, at).filter((f) => f.t > 3);
+    return Math.max(...ys.map((f) => f.head.y)) - Math.min(...ys.map((f) => f.head.y));
+  };
+
+  it("lets the bounce down to a trace, playing or idle", () => {
+    const grooving = (t: number) => state(t / 0.5);
+    expect(travel(false, grooving)).toBeGreaterThan(2);
+    expect(travel(true, grooving)).toBeLessThan(1);
+    expect(travel(true, (t) => state(t / 0.5, false))).toBeLessThan(1);
+  });
+
+  it("cheers without hopping", () => {
+    const stopped = () => state(0, false);
+    expect(travel(false, stopped, true)).toBeGreaterThan(8);
+    expect(travel(true, stopped, true)).toBeLessThan(2);
+  });
+});

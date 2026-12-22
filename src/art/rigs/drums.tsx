@@ -1,6 +1,7 @@
 import { DRUM, drumPiece } from "@/music/instruments";
 import { L, S, ellipsePath, hash, mix } from "../sketch";
 import { type Pt, approach, clamp } from "../affine";
+import { Cup } from "./parts";
 import { type Frame, type Rig, type RigCtx, damp, glide, hit, nextWhere, strokeLift, wobble } from "./types";
 
 // A real (open-handed) kit seen from the front. Screen-left arm: hi-hat, crash, rack tom;
@@ -96,6 +97,7 @@ export const drums: Rig = {
   arm: { reach: 62, depth: 28 },
   seated: true,
   hideFeet: true,
+  shadow: 96,
   render(c: RigCtx) {
     const s = hash(c.animal + "drums");
     const shell = "#c8463c";
@@ -105,8 +107,31 @@ export const drums: Rig = {
     const skin = "#fffaf0";
     const chrome = "#8f8b99";
     const ink = "#2c2a35";
+    /** A cymbal: lathed rings under the light, the bell, and the wing nut that holds it. */
+    const cymbal = (x: number, y: number, rx: number, ry: number, bell: number, seed: number, pale = 0.35) => (
+      <>
+        <S d={ellipsePath(x, y, rx, ry)} ink={brassInk} base={mix(brass, "#fff", pale)} hatch={brass} seed={seed} gap={3} angle={18} rough={0.6} w={1.8} />
+        <path d={[0.76, 0.52].map((k) => `M${x - rx * k} ${y} a${rx * k} ${ry * k} 0 1 0 ${rx * k * 2} 0 a${rx * k} ${ry * k} 0 1 0 ${-rx * k * 2} 0`).join(" ")} stroke={brassInk} strokeOpacity={0.4} strokeWidth={0.8} fill="none" />
+        <path d={`M${x - rx * 0.62} ${y - ry * 0.55} Q${x - rx * 0.2} ${y - ry * 0.95} ${x + rx * 0.2} ${y - ry * 0.86}`} stroke="#fffdf4" strokeOpacity={0.8} strokeWidth={1.2} fill="none" strokeLinecap="round" />
+        <path d={`M${x - bell} ${y - 0.4} Q${x} ${y - bell * 0.95} ${x + bell} ${y - 0.4} Q${x} ${y + bell * 0.42} ${x - bell} ${y - 0.4} Z`} fill={brass} stroke={brassInk} strokeWidth={1.1} />
+        <path d={`M${x} ${y - bell * 0.5} v-4`} stroke="#6d6a75" strokeWidth={2} strokeLinecap="round" />
+      </>
+    );
+    /** The chrome on a shell: a hoop under the head and lugs down the side. */
+    const hoop = (x: number, y: number, rx: number, ry: number, drop = 2.6) => (
+      <>
+        <path d={`M${x - rx} ${y} v${drop} Q${x} ${y + drop + ry * 2} ${x + rx} ${y + drop} v${-drop}`} fill="none" stroke="#5f5b6b" strokeWidth={2.6} strokeLinejoin="round" />
+        <path d={`M${x - rx} ${y + drop * 0.6} Q${x} ${y + drop * 0.6 + ry * 2} ${x + rx} ${y + drop * 0.6}`} fill="none" stroke="#dcdae4" strokeWidth={1.3} />
+      </>
+    );
+    const lugs = (x: number, y: number, rx: number, ry: number, h: number) =>
+      [-0.72, 0, 0.72].map((k) => {
+        const lx = x + rx * k;
+        const ly = y + 5 + ry * Math.sqrt(1 - k * k);
+        return <path key={k} d={`M${lx} ${ly} v${h}`} stroke="#dcdae4" strokeWidth={2} strokeLinecap="round" />;
+      });
     const foot = (x: number, y: number, seed: number) => (
-      <S d={ellipsePath(x, y, 11, 5.4)} ink={c.ink} base={mix(c.feet, "#f6f0e1", 0.25)} hatch={c.feet} seed={seed} gap={2.6} w={1.5} />
+      <S d={ellipsePath(x, y, 11, 5.4)} ink={c.ink} base={mix(c.feet, "#f6f0e1", 0.25)} hatch={c.feet} seed={seed} gap={2.6} w={1.6} rough={0.5} />
     );
     return {
       back: (
@@ -115,12 +140,10 @@ export const drums: Rig = {
           <L d={`M${CRASH.x} ${CRASH.y + 3} L30 238 M30 226 L18 248 M30 226 L42 248`} ink={chrome} seed={s + 1} w={1.7} />
           <L d={`M${RIDE.x} ${RIDE.y + 3} L214 238 M214 226 L202 248 M214 226 L228 248`} ink={chrome} seed={s + 2} w={1.7} />
           <g ref={c.bag.r("crash")}>
-            <S d={ellipsePath(CRASH.x, CRASH.y, 27, 6.5)} ink={brassInk} base={mix(brass, "#fff", 0.35)} hatch={brass} seed={s + 3} gap={3} angle={30} />
-            <S d={ellipsePath(CRASH.x, CRASH.y - 0.5, 3.5, 1.8)} ink={brassInk} base={brass} seed={s + 4} w={1} />
+            {cymbal(CRASH.x, CRASH.y, 27, 6.5, 5, s + 3)}
           </g>
           <g ref={c.bag.r("ride")}>
-            <S d={ellipsePath(RIDE.x, RIDE.y, 31, 7)} ink={brassInk} base={mix(brass, "#fff", 0.35)} hatch={brass} seed={s + 5} gap={3} />
-            <S d={ellipsePath(RIDE.x, RIDE.y - 0.5, 5, 2.3)} ink={brassInk} base={brass} seed={s + 6} w={1} />
+            {cymbal(RIDE.x, RIDE.y, 31, 7, 6.4, s + 5)}
           </g>
         </g>
       ),
@@ -132,18 +155,20 @@ export const drums: Rig = {
             <path d={`M${HAT.x - 14} 243 L${HAT.x + 10} 239`} stroke={ink} strokeWidth={3} strokeLinecap="round" />
             {foot(HAT.x - 4, 239, s + 8)}
           </g>
-          <S d={ellipsePath(HAT.x, HAT.y + 3, 22, 4.5)} ink={brassInk} base={mix(brass, "#fff", 0.3)} hatch={brass} seed={s + 9} gap={3} />
+          <S d={ellipsePath(HAT.x, HAT.y + 3, 22, 4.5)} ink={brassInk} base={mix(brass, "#fff", 0.15)} hatch={brass} seed={s + 9} gap={3} rough={0.6} w={1.7} />
           <g ref={c.bag.r("hatTop")}>
-            <S d={ellipsePath(HAT.x, HAT.y - 2, 22, 4.5)} ink={brassInk} base={mix(brass, "#fff", 0.45)} hatch={brass} seed={s + 10} gap={3} />
-            <path d={`M${HAT.x} ${HAT.y - 9} V${HAT.y - 2}`} stroke={chrome} strokeWidth={1.6} strokeLinecap="round" />
+            {cymbal(HAT.x, HAT.y - 2, 22, 4.5, 4.4, s + 10, 0.45)}
+            <path d={`M${HAT.x} ${HAT.y - 12} V${HAT.y - 6}`} stroke={chrome} strokeWidth={1.8} strokeLinecap="round" />
           </g>
 
           {/* ── floor tom on its legs ── */}
           <L d={`M${FLOOR.x - 16} 226 L${FLOOR.x - 20} 248 M${FLOOR.x + 16} 226 L${FLOOR.x + 22} 248`} ink={chrome} seed={s + 11} w={1.8} />
           <g ref={c.bag.r("floor")}>
-            <S d={shellPath(FLOOR.x, FLOOR.y, 21, 26, 6)} ink={ink} base={mix(shell, "#fff", 0.3)} hatch={shellHatch} seed={s + 12} gap={3.5} />
-            <L d={`M${FLOOR.x - 14} ${FLOOR.y + 4} v18 M${FLOOR.x} ${FLOOR.y + 6} v20 M${FLOOR.x + 14} ${FLOOR.y + 4} v18`} ink={mix(shell, ink, 0.4)} seed={s + 13} w={1} />
-            <S d={ellipsePath(FLOOR.x, FLOOR.y, 21, 6)} ink={ink} base={skin} seed={s + 14} w={1.6} />
+            <S d={shellPath(FLOOR.x, FLOOR.y, 21, 26, 6)} ink={ink} base={mix(shell, "#fff", 0.3)} hatch={shellHatch} seed={s + 12} gap={3.5} rough={0.7} w={1.9} />
+            <path d={`M${FLOOR.x - 15.5} ${FLOOR.y + 9} v18`} stroke="#fffdf4" strokeOpacity={0.4} strokeWidth={3} strokeLinecap="round" />
+            {lugs(FLOOR.x, FLOOR.y, 21, 6, 8)}
+            <ellipse cx={FLOOR.x} cy={FLOOR.y} rx={21} ry={6} fill={skin} stroke={ink} strokeWidth={1.6} />
+            {hoop(FLOOR.x, FLOOR.y, 21, 6)}
             <ellipse ref={c.bag.r("floorFx")} cx={FLOOR.x} cy={FLOOR.y} rx={18} ry={4.5} fill={c.fill} style={{ opacity: 0 }} />
           </g>
 
@@ -154,9 +179,10 @@ export const drums: Rig = {
           {/* ── kick drum (front head with the band logo) ── */}
           <L d={`M${KICK.x - 26} 238 L${KICK.x - 36} 248 M${KICK.x + 26} 238 L${KICK.x + 36} 248`} ink={chrome} seed={s + 17} w={1.8} />
           <g ref={c.bag.r("kick")}>
-            <S d={ellipsePath(KICK.x, KICK.y, KICK.r, KICK.r - 1)} ink={ink} base={skin} seed={s + 18} />
-            <S d={ellipsePath(KICK.x, KICK.y, KICK.r, KICK.r - 1)} ink={ink} hatch={shellHatch} noStroke seed={s + 19} gap={9} />
-            <S d={ellipsePath(KICK.x, KICK.y, KICK.r - 6, KICK.r - 7)} ink={mix(shell, ink, 0.3)} seed={s + 20} w={1.5} />
+            {/* the wooden hoop, the head inside it, and a soft shade round the head's edge */}
+            <S d={ellipsePath(KICK.x, KICK.y, KICK.r, KICK.r - 1)} ink={ink} base={mix(shell, "#fff", 0.25)} hatch={shellHatch} gap={3.4} seed={s + 18} rough={0.6} />
+            <ellipse cx={KICK.x} cy={KICK.y} rx={KICK.r - 5} ry={KICK.r - 6} fill={skin} stroke={ink} strokeWidth={1.5} />
+            <S d={ellipsePath(KICK.x, KICK.y, KICK.r - 7, KICK.r - 8)} ink={ink} hatch="#ead9c4" noStroke seed={s + 19} gap={5.5} />
             {/* tension lugs around the hoop */}
             <path
               d={Array.from({ length: 10 }, (_, i) => {
@@ -184,29 +210,36 @@ export const drums: Rig = {
           {/* ── rack tom on its mount ── */}
           <L d={`M${TOM.x + 6} 183 L${TOM.x + 2} 172`} ink={chrome} seed={s + 23} w={2.2} />
           <g ref={c.bag.r("tom")}>
-            <S d={shellPath(TOM.x, TOM.y, 18, 13, 5)} ink={ink} base={mix(shell, "#fff", 0.3)} hatch={shellHatch} seed={s + 24} gap={3.5} />
-            <S d={ellipsePath(TOM.x, TOM.y, 18, 5.5)} ink={ink} base={skin} seed={s + 25} w={1.6} />
+            <S d={shellPath(TOM.x, TOM.y, 18, 13, 5)} ink={ink} base={mix(shell, "#fff", 0.3)} hatch={shellHatch} seed={s + 24} gap={3.5} rough={0.7} w={1.9} />
+            {lugs(TOM.x, TOM.y, 18, 5, 4)}
+            <ellipse cx={TOM.x} cy={TOM.y} rx={18} ry={5.5} fill={skin} stroke={ink} strokeWidth={1.6} />
+            {hoop(TOM.x, TOM.y, 18, 5.2, 2.2)}
             <ellipse ref={c.bag.r("tomFx")} cx={TOM.x} cy={TOM.y} rx={15} ry={4} fill={c.fill} style={{ opacity: 0 }} />
           </g>
 
           {/* ── snare on its basket stand ── */}
           <L d={`M${SNARE.x} ${SNARE.y + 14} V228 M${SNARE.x} 228 L${SNARE.x - 12} 248 M${SNARE.x} 228 L${SNARE.x + 12} 248`} ink={chrome} seed={s + 26} w={1.6} />
           <g ref={c.bag.r("snare")}>
-            <S d={shellPath(SNARE.x, SNARE.y, 24, 11, 6)} ink={ink} base="#e8e6ef" hatch="#a9a5b8" seed={s + 27} gap={3} />
-            <L d={`M${SNARE.x - 20} ${SNARE.y + 2} v8 M${SNARE.x - 7} ${SNARE.y + 3} v9 M${SNARE.x + 7} ${SNARE.y + 3} v9 M${SNARE.x + 20} ${SNARE.y + 2} v8`} ink={chrome} seed={s + 28} w={1.2} />
-            <S d={ellipsePath(SNARE.x, SNARE.y, 24, 6.5)} ink={ink} base={skin} seed={s + 29} w={1.6} />
-            {/* rim */}
-            <path d={`M${SNARE.x - 24} ${SNARE.y} Q${SNARE.x} ${SNARE.y + 9} ${SNARE.x + 24} ${SNARE.y}`} stroke={chrome} strokeWidth={1.6} fill="none" />
+            <S d={shellPath(SNARE.x, SNARE.y, 24, 11, 6)} ink={ink} base="#e8e6ef" hatch="#a9a5b8" seed={s + 27} gap={3} rough={0.7} w={1.9} />
+            {lugs(SNARE.x, SNARE.y, 24, 6, 4)}
+            <ellipse cx={SNARE.x} cy={SNARE.y} rx={24} ry={6.5} fill={skin} stroke={ink} strokeWidth={1.6} />
+            {hoop(SNARE.x, SNARE.y, 24, 6.2, 2.4)}
+            {/* the throw-off that lifts the snares */}
+            <Cup x={SNARE.x - 20} y={SNARE.y + 11} r={1.8} ink="#5f5b6b" fill="#dcdae4" />
             <ellipse ref={c.bag.r("snareFx")} cx={SNARE.x} cy={SNARE.y} rx={20} ry={4.6} fill={c.fill} style={{ opacity: 0 }} />
           </g>
         </g>
       ),
       held: (
         <g>
-          <line ref={c.bag.r("stickL")} stroke="#8a5a2b" strokeWidth={3.2} strokeLinecap="round" />
-          <line ref={c.bag.r("stickR")} stroke="#8a5a2b" strokeWidth={3.2} strokeLinecap="round" />
-          <circle ref={c.bag.r("tipL")} r={2.4} fill="#f2e3c6" stroke="#8a5a2b" strokeWidth={1} />
-          <circle ref={c.bag.r("tipR")} r={2.4} fill="#f2e3c6" stroke="#8a5a2b" strokeWidth={1} />
+          {(["L", "R"] as const).map((k) => (
+            <g key={k}>
+              <line ref={c.bag.r("stickInk" + k)} stroke="#5a3418" strokeWidth={4} strokeLinecap="round" />
+              <line ref={c.bag.r("stick" + k)} stroke="#d49a5c" strokeWidth={2.2} strokeLinecap="round" />
+            </g>
+          ))}
+          <circle ref={c.bag.r("tipL")} r={2.4} fill="#f2e3c6" stroke="#5a3418" strokeWidth={1} />
+          <circle ref={c.bag.r("tipR")} r={2.4} fill="#f2e3c6" stroke="#5a3418" strokeWidth={1} />
         </g>
       ),
     };
@@ -287,10 +320,12 @@ export const drums: Rig = {
       const ox = damp(m, "ox" + arm, target.tip.x - target.hand.x, f.dt, 0.035);
       const oy = damp(m, "oy" + arm, target.tip.y - target.hand.y, f.dt, 0.035);
       const tip = { x: hand.x + ox, y: hand.y + oy };
-      c.bag.set("stick" + arm, "x1", hand.x);
-      c.bag.set("stick" + arm, "y1", hand.y);
-      c.bag.set("stick" + arm, "x2", tip.x);
-      c.bag.set("stick" + arm, "y2", tip.y);
+      for (const k of ["stick", "stickInk"]) {
+        c.bag.set(k + arm, "x1", hand.x);
+        c.bag.set(k + arm, "y1", hand.y);
+        c.bag.set(k + arm, "x2", tip.x);
+        c.bag.set(k + arm, "y2", tip.y);
+      }
       c.bag.set("tip" + arm, "cx", tip.x);
       c.bag.set("tip" + arm, "cy", tip.y);
       // soft mallets have round felt heads, where a stick has a small bead

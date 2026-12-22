@@ -113,6 +113,12 @@ export interface Rig {
   seated?: boolean;
   /** The rig draws the player's feet itself (e.g. on pedals), so the sprite skips its own. */
   hideFeet?: boolean;
+  /** A cabinet stands behind the player: a tail would be drawn across it. */
+  hideTail?: boolean;
+  /** Played at the mouth: an animal whose own nose is in the way holds it aside (AnimalArt.windFront). */
+  mouthpiece?: boolean;
+  /** Half the width of the shadow on the floor (a piano's is wider than its player's). */
+  shadow?: number;
   /**
    * The player's arms at this instrument (arm.ts): how far they reach, how far in front of the
    * body the paws work, where the elbows point. Fixed for the take: an arm never stretches.

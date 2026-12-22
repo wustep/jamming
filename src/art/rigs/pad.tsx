@@ -41,6 +41,7 @@ const SLIDERS = [28, 22, 30, 18, 26, 20];
 export const pad: Rig = {
   follow: "world",
   arm: { reach: 56 },
+  shadow: 72,
   render(c: RigCtx) {
     const seps: string[] = [];
     const blacks: string[] = [];
@@ -66,7 +67,8 @@ export const pad: Rig = {
           <L d="M74 214 L156 246 M166 214 L84 246 M70 246 H90 M150 246 H170" ink={STAND} seed={s + 20} w={3.4} />
           <S d={ellipsePath(120, 230, 4, 4)} ink={STAND} base={STAND} seed={s + 21} w={1.2} />
           {/* the case: a slim body with the panel above the keys */}
-          <S d={rectPath(22, 176, 196, 40, 5)} ink={CASE_INK} base={mix(CASE, "#fff", 0.2)} hatch={CASE_HATCH} seed={s + 1} gap={3.4} />
+          <S d={rectPath(22, 176, 196, 40, 5)} ink={CASE_INK} base={mix(CASE, "#fff", 0.2)} hatch={CASE_HATCH} seed={s + 1} gap={3.4} rough={0.6} />
+          <path d="M28 179 H212" stroke="#fffdf4" strokeWidth={1.4} strokeOpacity={0.9} strokeLinecap="round" />
           {/* sliders */}
           {SLIDERS.map((y, i) => (
             <g key={i}>

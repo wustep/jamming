@@ -42,6 +42,8 @@ export const piano: Rig = {
   arm: { reach: 56 },
   seated: true,
   hideFeet: true,
+  hideTail: true,
+  shadow: 106,
   render(c: RigCtx) {
     const seps: string[] = [];
     const blacks: string[] = [];
@@ -64,6 +66,8 @@ export const piano: Rig = {
             gap={3.4}
           />
           <L d="M36 186 C44 166 66 150 106 132 C146 114 186 100 212 96" ink={GOLD} seed={s + 23} w={1.3} op={0.7} />
+          {/* the strings inside, catching a little of the light */}
+          <path d="M66 184 L84 151 M86 184 L102 142 M160 184 L170 111 M178 184 L188 105" stroke="#a69cba" strokeOpacity={0.35} strokeWidth={1.1} strokeLinecap="round" />
           {/* prop stick */}
           <L d="M200 188 L214 100" ink={CASE_INK} seed={s + 24} w={2.6} />
           {/* round stool: legs peek out under the piano */}
@@ -89,11 +93,13 @@ export const piano: Rig = {
           </g>
 
           {/* lid / top board */}
-          <S d={rectPath(14, 186, 212, 12, 4)} ink={CASE_INK} base={mix(LACQUER, "#fff", 0.12)} hatch={LACQUER_HATCH} seed={s + 5} gap={3.2} />
-          <path d="M22 189.5 H218" stroke="#a69cba" strokeWidth={1} strokeOpacity={0.6} strokeLinecap="round" />
+          <S d={rectPath(14, 186, 212, 12, 4)} ink={CASE_INK} base={mix(LACQUER, "#fff", 0.12)} hatch={LACQUER_HATCH} seed={s + 5} gap={3.2} rough={0.6} />
+          <path d="M20 189.5 H220" stroke="#d8d0e6" strokeWidth={1.3} strokeOpacity={0.65} strokeLinecap="round" />
+          {/* red felt along the back of the keys */}
+          <path d={`M${X0} ${KEY_TOP - 1.4} H${X1}`} stroke="#c8463c" strokeWidth={1.8} strokeOpacity={0.85} />
           {/* side cheeks */}
-          <S d="M12 192 H24 V222 Q18 224 12 222 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 6} gap={3} />
-          <S d="M216 192 H228 V222 Q222 224 216 222 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 7} gap={3} />
+          <S d="M12 192 H24 V222 Q18 224 12 222 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 6} gap={3} rough={0.6} />
+          <S d="M216 192 H228 V222 Q222 224 216 222 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 7} gap={3} rough={0.6} />
 
           {/* keybed */}
           <path d={rectPath(X0, KEY_TOP, X1 - X0, KEY_BOT - KEY_TOP)} fill={IVORY} stroke="#2c2a35" strokeWidth={1.3} />
@@ -109,21 +115,21 @@ export const piano: Rig = {
           <S d={rectPath(X0 - 1, KEY_TOP - 1, X1 - X0 + 2, KEY_BOT - KEY_TOP + 2)} ink="#2c2a35" seed={s + 8} w={1.5} />
 
           {/* key slip + knee board with a carved panel */}
-          <S d={rectPath(16, 212, 208, 22, 3)} ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 9} gap={3.6} />
+          <S d={rectPath(16, 212, 208, 22, 3)} ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 9} gap={3.6} rough={0.6} />
           <S d={rectPath(60, 216, 120, 13, 4)} ink="#8f86a3" seed={s + 10} w={1.1} />
           <L d="M74 222 q6 -5 12 0 t12 0 M142 222 q6 -5 12 0 t12 0" ink={GOLD} seed={s + 11} w={1.2} op={0.85} />
           {/* turned legs */}
-          <S d="M22 234 h10 q2 4 -1 6 q3 3 0 6 h-8 q-3 -3 0 -6 q-3 -2 -1 -6 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 12} gap={3} />
-          <S d="M208 234 h10 q2 4 -1 6 q3 3 0 6 h-8 q-3 -3 0 -6 q-3 -2 -1 -6 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 13} gap={3} />
+          <S d="M22 234 h10 q2 4 -1 6 q3 3 0 6 h-8 q-3 -3 0 -6 q-3 -2 -1 -6 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 12} gap={3} rough={0.6} />
+          <S d="M208 234 h10 q2 4 -1 6 q3 3 0 6 h-8 q-3 -3 0 -6 q-3 -2 -1 -6 Z" ink={CASE_INK} base={LACQUER} hatch={LACQUER_HATCH} seed={s + 13} gap={3} rough={0.6} />
           {/* pedal box + two brass pedals (the right one is the sustain pedal) */}
-          <S d={rectPath(98, 234, 44, 6, 1.5)} ink={CASE_INK} base={LACQUER} seed={s + 14} w={1.2} />
+          <S d={rectPath(98, 234, 44, 6, 1.5)} ink={CASE_INK} base={LACQUER} seed={s + 14} w={1.2} rough={0.5} />
           <S d="M104 240 h9 l1 5 h-11 Z" ink={GOLD_INK} base={GOLD} seed={s + 15} w={1} />
           {/* left foot resting beside the soft pedal */}
-          <S d={ellipsePath(96, 245, 11, 5.4)} ink={c.ink} base={mix(c.feet, "#f6f0e1", 0.25)} hatch={c.feet} seed={s + 18} gap={2.6} w={1.5} />
+          <S d={ellipsePath(96, 245, 11, 5.4)} ink={c.ink} base={mix(c.feet, "#f6f0e1", 0.25)} hatch={c.feet} seed={s + 18} gap={2.6} w={1.6} rough={0.5} />
           <g ref={c.bag.r("pedal")}>
             <S d="M127 240 h9 l1 5 h-11 Z" ink={GOLD_INK} base={GOLD} seed={s + 16} w={1} />
             {/* right foot on the sustain pedal */}
-            <S d={ellipsePath(135, 243, 11, 5.4)} ink={c.ink} base={mix(c.feet, "#f6f0e1", 0.25)} hatch={c.feet} seed={s + 17} gap={2.6} w={1.5} />
+            <S d={ellipsePath(135, 243, 11, 5.4)} ink={c.ink} base={mix(c.feet, "#f6f0e1", 0.25)} hatch={c.feet} seed={s + 17} gap={2.6} w={1.6} rough={0.5} />
           </g>
         </g>
       ),
