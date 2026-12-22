@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { STYLES } from "@/music/styles";
 import type { StyleId } from "@/music/types";
 import { svgString } from "../svgString";
-import { STILL, SceneStill, pulse, roomFor, sceneFor, type Tick } from "./index";
+import { SHADE, STILL, SceneStill, pulse, roomFor, sceneFor, type Tick } from "./index";
+import { washCss } from "./light";
 
 const styles = Object.keys(STYLES) as StyleId[];
 // a wide stage with one, four and six players, and a phone with two and three to a row
@@ -42,6 +43,34 @@ describe("the stages", () => {
       const [a, b] = [sceneFor(style, rooms[1]), sceneFor(style, rooms[1])];
       expect(a.parts.map((p) => p.pose(at(7.25, 0.6)))).toEqual(b.parts.map((p) => p.pose(at(7.25, 0.6))));
     }
+  });
+
+  it("lights every stage, and gives its players a shadow of its own", () => {
+    for (const style of styles) {
+      expect(SHADE[style], style).toMatch(/^#[0-9a-f]{6}$/);
+      for (const room of rooms) {
+        const { sky, floor, lights } = sceneFor(style, room);
+        expect(lights.length, style).toBeGreaterThan(0);
+        // light painted on the page and light drawn on a card are the same light
+        const css = washCss({ sky, floor, lights }, room.ground, room.h);
+        expect(css, style).not.toMatch(/NaN|undefined|Infinity/);
+        expect(css.match(/radial-gradient/g)?.length, style).toBe(lights.length);
+        for (const l of lights) {
+          expect(l.op, style).toBeGreaterThan(0);
+          expect(l.op, style).toBeLessThanOrEqual(1);
+          expect(Math.min(l.rx, l.ry), style).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it("keeps what hangs on a phone's wall under the line of text", () => {
+    const phone = rooms[4]; // three to a row: the lowest ceiling there is
+    expect(sceneFor("baroque", phone).parts.some((p) => p.id === "chandelier")).toBe(false);
+    expect(sceneFor("baroque", rooms[1]).parts.some((p) => p.id === "chandelier")).toBe(true);
+    // the neon note stands 69 tall on its foot
+    const neon = sceneFor("swing", phone).parts.find((p) => p.id === "neon");
+    if (neon) expect(neon.y - 69 * phone.u).toBeGreaterThan(64);
   });
 
   it("raises the sun over the field as the band builds", () => {

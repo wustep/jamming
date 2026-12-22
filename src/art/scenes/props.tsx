@@ -25,7 +25,14 @@ export const C = {
   dusk: "#8f95c9",
   grey: "#a2a4b1",
   cloud: "#cbd3dc",
+  gold: "#d8a441",
+  plum: "#a87fb8",
+  pine: "#6f9184",
+  iron: "#7b7886",
 } as const;
+
+/** A colour seen through `k` of the air between (0 near … 1 lost in it): what's far is paler, and bluer. */
+export const far = (c: string, air: string, k: number) => mix(c, air, k);
 
 export interface At {
   x?: number;
@@ -74,6 +81,11 @@ export function Line({ d, c, seed, w = 1.4, op }: { d: string; c: string; seed: 
   return <L d={d} ink={mix(c, PENCIL, 0.25)} w={w} seed={hash(seed)} op={op} />;
 }
 
+/** Light on water, or foam: a clean stroke, since pencil would only grey it. */
+export function Shine({ d, c = "#fffef8", w = 2 }: { d: string; c?: string; w?: number }) {
+  return <path d={d} fill="none" stroke={c} strokeWidth={w} strokeLinecap="round" strokeLinejoin="round" />;
+}
+
 const f = (n: number) => Math.round(n * 10) / 10;
 
 /** The same little wobble every time: 0..1. */
@@ -104,7 +116,7 @@ export function Bricks({ seed, cols, rows, c = C.brick }: { seed: string; cols: 
     const shift = (r % 2) * (w / 2) + (rand(seed, r + 40) - 0.5) * w * 0.6;
     for (let i = 0; i < n; i++) out.push(rectPath(f((i - n / 2) * (w + 4) + shift), f((r - rows / 2) * (h + 4)), w, h));
   }
-  return <D d={out.join(" ")} c={mix(c, PAPER, 0.35)} seed={`brick${seed}`} gap={6} fill={0.3} w={1} />;
+  return <D d={out.join(" ")} c={mix(c, PAPER, 0.1)} seed={`brick${seed}`} gap={5} fill={0.5} w={1} />;
 }
 
 /** A theatre drape hanging from (0, 0), 90 across and 360 long, tied back toward x = 0. */
@@ -112,7 +124,7 @@ export function Drape({ c, seed }: { c: string; seed: string }) {
   const d = "M0,-6 H92 C88,70 74,130 44,196 C40,206 40,214 46,226 C60,262 66,310 70,360 H0 Z";
   return (
     <>
-      <D d={d} c={c} seed={`drape${seed}`} gap={5} angle={84} fill={0.34} w={1.8} />
+      <D d={d} c={c} seed={`drape${seed}`} gap={5} angle={84} fill={0.68} w={1.8} />
       <Line d="M22,0 C22,80 18,140 12,196 M46,0 C46,76 38,140 24,198 M70,0 C68,70 56,134 34,196 M14,218 C20,262 22,310 22,358 M30,218 C40,262 44,310 46,358" c={c} seed={`folds${seed}`} w={1.2} op={0.7} />
       <D d="M0,196 C16,206 32,206 46,197 L48,214 C32,224 16,224 0,214 Z" c={C.yellow} seed={`tie${seed}`} gap={3.5} fill={0.6} w={1.4} />
     </>
@@ -130,12 +142,6 @@ export function Pendant({ drop, seed, c = C.green }: { drop: number; seed: strin
       </At>
     </>
   );
-}
-
-/** The light under a pendant, down to `reach` below its shade and `spread` to each side. */
-export function LightCone({ y, reach, spread, seed }: { y: number; reach: number; spread: number; seed: string }) {
-  const d = `M-30,${f(y)} H30 L${f(spread)},${f(y + reach)} H${f(-spread)} Z`;
-  return <S d={d} ink="none" hatch={C.yellow} base="#fbe6ab" gap={11} hatchW={1.4} angle={86} noStroke seed={hash(`cone${seed}`)} />;
 }
 
 /** An eighth note bent from neon tube, standing on (0, 0). */
@@ -168,7 +174,7 @@ export function PalmCrown({ seed }: { seed: string }) {
     const my = dy * 0.4 - lift;
     return `M0,0 Q${f(mx)},${f(my - 9)} ${dx},${dy} Q${f(mx * 0.96)},${f(my + 12)} 0,0 Z`;
   };
-  const d = [frond(-104, 30, 44), frond(-84, 66, 26), frond(-62, -44, 34), frond(4, -72, 12), frond(70, -34, 36), frond(104, 26, 44), frond(74, 66, 22)].join(" ");
+  const d = [frond(-104, 30, 44), frond(-84, 66, 26), frond(-62, -44, 34), frond(-22, -70, 20), frond(34, -64, 24), frond(70, -34, 36), frond(104, 26, 44), frond(74, 66, 22)].join(" ");
   return (
     <>
       <D d={d} c={C.leaf} seed={`fronds${seed}`} gap={4.4} angle={30} fill={0.4} w={1.4} />
@@ -233,7 +239,7 @@ export function MirrorBall({ up, seed }: { up: number; seed: string }) {
 export function Speakers({ seed }: { seed: string }) {
   return (
     <>
-      <D d={`${rectPath(-39, -92, 78, 92, 4)} ${rectPath(-35, -176, 70, 80, 4)}`} c="#8d8794" seed={`cab${seed}`} gap={5.4} fill={0.36} w={1.7} />
+      <D d={`${rectPath(-39, -92, 78, 92, 4)} ${rectPath(-35, -176, 70, 80, 4)}`} c="#847d90" seed={`cab${seed}`} gap={5.4} fill={0.66} w={1.7} />
       <D d={`${ellipsePath(0, -40, 29, 29)} ${ellipsePath(0, -130, 23, 23)}`} c={C.grey} seed={`cone${seed}`} gap={4} fill={0.16} w={1.6} angle={20} />
       <D d={`${ellipsePath(0, -40, 10, 10)} ${ellipsePath(0, -130, 8, 8)} ${ellipsePath(-24, -80, 5, 5)} ${ellipsePath(24, -80, 5, 5)}`} c="#6d6a78" seed={`cap${seed}`} gap={3} fill={0.5} w={1.3} />
     </>
@@ -310,20 +316,9 @@ export function Fern({ seed }: { seed: string }) {
 export function GasLamp({ seed }: { seed: string }) {
   return (
     <>
-      <D d="M-13,0 L-8,-12 H8 L13,0 Z M-4,-12 L-3,-138 H3 L4,-12 Z M-12,-138 H12 L8,-146 H-8 Z" c="#7b7886" seed={`lamp${seed}`} gap={3.6} fill={0.46} w={1.6} />
-      <D d="M-9,-147 L-15,-181 H15 L9,-147 Z" c={C.yellow} seed={`lantern${seed}`} gap={4} fill={0.5} w={1.6} />
-      <D d="M-19,-181 H19 L6,-196 H-6 Z" c="#7b7886" seed={`hood${seed}`} gap={3.6} fill={0.46} w={1.6} />
-    </>
-  );
-}
-
-/** A soft round glow, radius `r`, hatched rather than blurred. */
-export function Glow({ r, seed, c = C.yellow }: { r: number; seed: string; c?: string }) {
-  return (
-    <>
-      <circle r={r} fill={tint(c, 0.4)} opacity={0.3} />
-      <circle r={r * 0.62} fill={tint(c, 0.3)} opacity={0.4} />
-      <D d={ellipsePath(0, 0, r * 0.86, r * 0.86)} c={c} seed={`glow${seed}`} gap={7} fill={0} line={false} />
+      <D d="M-13,0 L-8,-12 H8 L13,0 Z M-4,-12 L-3,-138 H3 L4,-12 Z M-12,-138 H12 L8,-146 H-8 Z" c="#7b7886" seed={`lamp${seed}`} gap={3.6} fill={0.66} w={1.6} />
+      <D d="M-9,-147 L-15,-181 H15 L9,-147 Z" c={C.yellow} seed={`lantern${seed}`} gap={4} fill={0.7} w={1.6} />
+      <D d="M-19,-181 H19 L6,-196 H-6 Z" c="#7b7886" seed={`hood${seed}`} gap={3.6} fill={0.66} w={1.6} />
     </>
   );
 }
@@ -514,4 +509,285 @@ export function Bulbs({ w, seed }: { w: number; seed: string }) {
       ))}
     </>
   );
+}
+
+// ─── A club ──────────────────────────────────────────────────────────────────
+
+/** Wooden panelling, `w` across and `h` tall, standing on y = 0. */
+export function Wainscot({ w, h, seed, c = C.wood }: { w: number; h: number; seed: string; c?: string }) {
+  const n = Math.max(4, Math.round(w / 78));
+  const step = w / n;
+  return (
+    <>
+      <D d={rectPath(-8, -h, w + 16, h)} c={c} seed={`wains${seed}`} gap={7} angle={88} fill={0.6} line={false} />
+      <Line d={Array.from({ length: n }, (_, i) => rectPath(f(i * step + 9), f(-h + 10), f(step - 18), f(h - 18))).join(" ")} c={c} seed={`panels${seed}`} w={1.2} op={0.6} />
+      <Line d={`M0,${-h} H${w} M0,${-h + 5} H${w}`} c={c} seed={`rail${seed}`} w={1.8} />
+    </>
+  );
+}
+
+/** A framed picture on the wall, its middle at (0, 0): someone who played here once, or a record. */
+export function Picture({ kind, seed }: { kind: 0 | 1 | 2; seed: string }) {
+  const [w, h] = [
+    [40, 32],
+    [30, 38],
+    [36, 36],
+  ][kind];
+  return (
+    <>
+      <Line d={`M${-w * 0.3},${-h / 2} L0,${-h / 2 - 9} L${w * 0.3},${-h / 2}`} c={C.iron} seed={`wire${seed}`} w={0.9} op={0.7} />
+      <D d={rectPath(-w / 2, -h / 2, w, h)} c={C.wood} seed={`frame${seed}`} gap={3.4} fill={0.55} w={1.4} rough={0.7} />
+      <rect x={-w / 2 + 4} y={-h / 2 + 4} width={w - 8} height={h - 8} fill="#fbf4e3" />
+      {kind === 2 ? (
+        <>
+          <circle r={11} fill="#8b8290" />
+          <circle r={7.6} fill="none" stroke="#b8b0bd" strokeWidth={0.8} />
+          <circle r={3.8} fill={C.red} />
+          <circle r={0.9} fill="#fbf4e3" />
+        </>
+      ) : kind === 1 ? (
+        // a trumpet player in a hat
+        <path d="M-6,13 C-6,5 -4,3 0,3 C4,3 6,5 6,13 Z M-3.6,-2 a3.6,4 0 1,0 7.2,0 a3.6,4 0 1,0 -7.2,0 Z M-6,-4 H6 L4,-5.4 L3.4,-9 H-3.4 L-4,-5.4 Z" fill="#a08d86" />
+      ) : (
+        // the band on the stand
+        <path d="M-13,10 V2 q2.5,-4 5,0 V10 Z M-5,10 V0 q3,-5 6,0 V10 Z M4,10 V3 q2.5,-4 5,0 V10 Z M-10.5,-1 m-2,-1.6 a2,2.2 0 1,0 4,0 a2,2.2 0 1,0 -4,0 Z M-4,-5 a2.2,2.4 0 1,0 4.4,0 a2.2,2.4 0 1,0 -4.4,0 Z M4.5,-1.6 a2,2.2 0 1,0 4,0 a2,2.2 0 1,0 -4,0 Z" fill="#a08d86" />
+      )}
+    </>
+  );
+}
+
+/** A round café table under a cloth, 64 across, standing on (0, 0). Its candle burns at (0, -56). */
+export function CafeTable({ seed, c = C.red }: { seed: string; c?: string }) {
+  return (
+    <>
+      <D d="M-31,-40 C-33,-22 -35,-10 -33,-2 C-24,-7 -20,2 -11,-2 C-4,-6 4,3 11,-2 C19,-7 25,2 33,-2 C35,-10 33,-22 31,-40 Z" c={c} seed={`cloth${seed}`} gap={4.6} angle={82} fill={0.72} w={1.5} />
+      <D d={ellipsePath(0, -40, 31, 6.4)} c={c} seed={`top${seed}`} gap={4} fill={0.5} w={1.5} rough={0.6} />
+      <path d="M-6,-41 V-51 q6,-2.4 12,0 V-41 q-6,2.4 -12,0 Z" fill="#fbf0d8" fillOpacity={0.85} stroke={mix(C.gold, PENCIL, 0.3)} strokeWidth={1.2} strokeLinejoin="round" />
+    </>
+  );
+}
+
+// ─── A beach ─────────────────────────────────────────────────────────────────
+
+/** Broken light on water below (0, 0), widening as it comes toward you, `h` deep: short strokes in one path. */
+export function glitter(h: number, wide: number, n: number, seed: string): string {
+  return Array.from({ length: n }, (_, i) => {
+    const k = (i + 0.5) / n;
+    const half = wide * (0.16 + 0.84 * k) * (0.5 + 0.5 * rand(seed, i));
+    const x = (rand(seed, i + 60) - 0.5) * wide * (0.3 + 0.9 * k);
+    return `M${f(x - half / 2)},${f(k * h)} h${f(half)}`;
+  }).join(" ");
+}
+
+/** A little sailing boat, 34 tall, its waterline at (0, 0). */
+export function Sailboat({ seed }: { seed: string }) {
+  return (
+    <>
+      <D d="M-13,-4 H14 L9,2 H-9 Z" c={C.wood} seed={`hull${seed}`} gap={3} fill={0.6} w={1.2} rough={0.5} />
+      <path d="M0,-6 V-36 C9,-26 13,-16 14,-6 Z M-2,-7 V-30 L-11,-7 Z" fill="#fffdf6" stroke={mix(C.wood, PENCIL, 0.25)} strokeWidth={1.2} strokeLinejoin="round" />
+      <path d="M3,-13 H12.4" stroke={C.red} strokeWidth={2.4} />
+    </>
+  );
+}
+
+/** Wind marks in sand: one long shallow curve each, at the given points. */
+export const drifts = (points: [number, number, number][]) => points.map(([x, y, r]) => `M${f(x - r)},${f(y)} q${f(r * 0.7)},${f(-r * 0.2)} ${f(r * 2)},${f(-r * 0.05)}`).join(" ");
+
+/** Gulls, or any birds a long way off: two strokes of a wing each. */
+export const birds = (points: [number, number, number][]) => points.map(([x, y, r]) => `M${f(x - r)},${f(y - r * 0.12)} Q${f(x - r * 0.5)},${f(y - r * 0.62)} ${x},${y} Q${f(x + r * 0.5)},${f(y - r * 0.62)} ${f(x + r)},${f(y - r * 0.12)}`).join(" ");
+
+/** A long flat evening cloud, about 200 across, on (0, 0). */
+export function Streak({ seed, c, fill = 0.4 }: { seed: string; c: string; fill?: number }) {
+  return <D d="M-104,3 C-72,-5 -52,-3 -30,-8 C-4,-15 22,-13 40,-7 C62,-9 86,-3 104,2 C74,6 44,4 16,8 C-12,11 -40,5 -62,7 C-78,8 -92,6 -104,3 Z" c={c} seed={`streak${seed}`} gap={6} angle={-8} fill={fill} w={1} line={false} />;
+}
+
+// ─── A park ──────────────────────────────────────────────────────────────────
+
+/** A round summer tree, 74 tall, standing on (0, 0). */
+export function RoundTree({ seed, c = C.green }: { seed: string; c?: string }) {
+  return (
+    <>
+      <D d="M-3.5,0 L-2.4,-30 H2.4 L3.5,0 Z" c={C.wood} seed={`bole${seed}`} gap={3} fill={0.5} w={1.1} rough={0.6} />
+      <D d="M-20,-28 C-32,-34 -30,-52 -18,-54 C-16,-70 8,-78 18,-62 C32,-60 34,-38 21,-30 C10,-22 -10,-22 -20,-28 Z" c={c} seed={`round${seed}`} gap={4.4} angle={-34} fill={0.42} w={1.4} />
+    </>
+  );
+}
+
+/** A sun with its rays, radius 26, on (0, 0). */
+export function Sun({ seed }: { seed: string }) {
+  const rays = Array.from({ length: 12 }, (_, i) => {
+    const a = (i / 12) * Math.PI * 2 + 0.13;
+    const [r0, r1] = i % 2 ? [34, 43] : [35, 50];
+    return `M${f(Math.cos(a) * r0)},${f(Math.sin(a) * r0)} L${f(Math.cos(a) * r1)},${f(Math.sin(a) * r1)}`;
+  }).join(" ");
+  return (
+    <>
+      <Line d={rays} c={C.yellow} seed={`rays${seed}`} w={2.2} />
+      <D d={ellipsePath(0, 0, 26, 26)} c={C.yellow} seed={`disc${seed}`} gap={4} fill={0.66} w={1.7} rough={0.8} />
+    </>
+  );
+}
+
+/** Daisies and buttercups at the given points: five petals each, all in one stroke. */
+export const petals = (points: [number, number, number][]) =>
+  points
+    .flatMap(([x, y, r]) =>
+      Array.from({ length: 5 }, (_, i) => {
+        const a = (i / 5) * Math.PI * 2 - Math.PI / 2;
+        return ellipsePath(f(x + Math.cos(a) * r), f(y + Math.sin(a) * r * 0.8), f(r * 0.62), f(r * 0.52));
+      }),
+    )
+    .join(" ");
+
+// ─── A street ────────────────────────────────────────────────────────────────
+
+/** A string of parade beads slung between two points `w` apart, from (0, 0), sagging by `sag`. */
+export function Beads({ w, sag, c }: { w: number; sag: number; c: string }) {
+  const n = Math.max(6, Math.round(w / 8));
+  return (
+    <>
+      {Array.from({ length: n + 1 }, (_, i) => {
+        const t = i / n;
+        return <circle key={i} cx={f(t * w)} cy={f(4 * t * (1 - t) * sag)} r={2.3} fill={tint(c, 0.1)} stroke={mix(c, PENCIL, 0.3)} strokeWidth={0.6} />;
+      })}
+    </>
+  );
+}
+
+/** Stone setts laid across a street `w` wide and `deep`, below y = 0: courses that widen toward you. */
+export function setts(w: number, deep: number, seed: string, u = 1): string {
+  const out: string[] = [];
+  let y = 0;
+  for (let r = 0; y < deep && r < 24; r++) {
+    const h = (7 + r * 2.6) * u;
+    const long = (26 + r * 6) * u;
+    const y1 = y + h;
+    out.push(`M0,${f(y1)} H${w}`);
+    for (let x = -rand(seed, r) * long; x < w; x += long * (0.8 + 0.4 * rand(seed, Math.round(x) + r * 97))) out.push(`M${f(x)},${f(y + 1)} L${f(x + (x - w / 2) * 0.012)},${f(y1 - 1)}`);
+    y = y1;
+  }
+  return out.join(" ");
+}
+
+// ─── A loft ──────────────────────────────────────────────────────────────────
+
+/** The far side of the city, 420 across, standing on y = 0: one flat silhouette, all roofs. */
+export function Skyline({ c, seed }: { c: string; seed: string }) {
+  return <D d="M-212,0 V-96 H-184 V-132 H-160 V-104 H-138 V-168 L-128,-184 L-118,-168 V-112 H-92 V-146 H-62 V-100 H-34 V-128 H-22 V-196 H-19 V-128 H10 V-152 H42 V-108 H64 V-140 H88 V-172 H116 V-120 H144 V-138 H172 V-104 H212 V0 Z" c={c} seed={`sky${seed}`} gap={9} angle={88} fill={0.5} w={1} rough={0.6} />;
+}
+
+/** A potted plant, about 92 tall, standing on (0, 0): a rubber plant, or a snake plant. */
+export function Plant({ kind, seed }: { kind: 0 | 1; seed: string }) {
+  const leaf = (x: number, y: number, dx: number, dy: number, fat: number) => {
+    const [nx, ny] = [-dy * fat, dx * fat];
+    return `M${x},${y} Q${f(x + dx * 0.45 + nx)},${f(y + dy * 0.45 + ny)} ${x + dx},${y + dy} Q${f(x + dx * 0.55 - nx)},${f(y + dy * 0.55 - ny)} ${x},${y} Z`;
+  };
+  const leaves =
+    kind === 0
+      ? [leaf(0, -40, -26, -8, 0.3), leaf(0, -44, 27, -12, 0.3), leaf(0, -56, -24, -22, 0.3), leaf(0, -58, 24, -26, 0.3), leaf(0, -66, -3, -34, 0.26)]
+      : [leaf(-6, -24, -14, -46, 0.13), leaf(-2, -24, -4, -66, 0.1), leaf(3, -24, 8, -54, 0.12), leaf(7, -24, 18, -38, 0.14)];
+  return (
+    <>
+      {kind === 0 && <Line d="M0,-24 C-2,-40 1,-54 0,-70" c={C.wood} seed={`stalk${seed}`} w={1.8} />}
+      <D d={leaves.join(" ")} c={C.leaf} seed={`leaf${kind}${seed}`} gap={4} angle={-28} fill={0.46} w={1.4} rough={0.7} />
+      <D d="M-14,-26 H14 L10.5,0 H-10.5 Z M-16.5,-31 H16.5 V-25 H-16.5 Z" c={C.brick} seed={`pot${seed}`} gap={3.6} fill={0.46} w={1.5} rough={0.7} />
+    </>
+  );
+}
+
+// ─── A music room ────────────────────────────────────────────────────────────
+
+/** A moulded wall panel, `w` × `h`, standing on (0, 0) at its middle: two lines of gilt. */
+export function Panel({ w, h, seed }: { w: number; h: number; seed: string }) {
+  const notch = 9;
+  const frame = (k: number) => {
+    const [x, y0, y1] = [w / 2 - k, -h + k, -k];
+    return `M${f(-x + notch)},${f(y0)} H${f(x - notch)} Q${f(x - notch)},${f(y0 + notch)} ${f(x)},${f(y0 + notch)} V${f(y1 - notch)} Q${f(x - notch)},${f(y1 - notch)} ${f(x - notch)},${f(y1)} H${f(-x + notch)} Q${f(-x + notch)},${f(y1 - notch)} ${f(-x)},${f(y1 - notch)} V${f(y0 + notch)} Q${f(-x + notch)},${f(y0 + notch)} ${f(-x + notch)},${f(y0)} Z`;
+  };
+  return <Line d={`${frame(0)} ${frame(6)}`} c={C.gold} seed={`panel${seed}`} w={1.1} op={0.55} />;
+}
+
+/** An oval looking glass in a gilt frame, 62 across and 84 tall, its middle at (0, 0). */
+export function LookingGlass({ seed }: { seed: string }) {
+  return (
+    <>
+      <D d={ellipsePath(0, 0, 31, 41)} c={C.gold} seed={`gilt${seed}`} gap={3.4} fill={0.5} w={1.7} rough={0.8} />
+      <D d={ellipsePath(0, 0, 23, 33)} c={C.sea} seed={`glass${seed}`} gap={8} fill={0.2} w={1.2} rough={0.5} />
+      <D d="M-14,-40 C-10,-54 -4,-48 0,-56 C4,-48 10,-54 14,-40 C6,-46 -6,-46 -14,-40 Z" c={C.gold} seed={`crest${seed}`} gap={3} fill={0.6} w={1.3} rough={0.6} />
+      <path d="M-13,-12 L-2,-24 M-12,-2 L6,-22" stroke="#fffdf4" strokeWidth={2} strokeOpacity={0.8} strokeLinecap="round" />
+    </>
+  );
+}
+
+/** A pair of candles on a wall bracket; they burn at (±13, -20). */
+export function Sconce({ seed }: { seed: string }) {
+  return (
+    <>
+      <Line d="M0,14 C-3,4 -13,8 -13,-4 M0,14 C3,4 13,8 13,-4" c={C.gold} seed={`arms${seed}`} w={2} />
+      <D d="M0,-8 C6,0 6,12 0,20 C-6,12 -6,0 0,-8 Z" c={C.gold} seed={`plate${seed}`} gap={3} fill={0.55} w={1.3} rough={0.6} />
+      <D d={`${rectPath(-16, -18, 6, 14)} ${rectPath(10, -18, 6, 14)}`} c={C.stone} seed={`wax${seed}`} gap={3} fill={0.3} w={1.1} rough={0.5} />
+    </>
+  );
+}
+
+// ─── A lake ──────────────────────────────────────────────────────────────────
+
+/** A line of firs along a shore, `w` across, standing on y = 0: ragged, taller in clumps. */
+export function pines(w: number, tall: number, seed: string): string {
+  let d = `M-10,4 V0`;
+  let x = -10;
+  for (let i = 0; x < w + 10 && i < 400; i++) {
+    const h = tall * (0.42 + 0.58 * Math.abs(Math.sin(i * 0.37 + rand(seed, 3) * 6))) * (0.72 + 0.4 * rand(seed, i));
+    const half = h * 0.2 + 2;
+    const cx = x + half;
+    // two tiers of boughs to a side
+    d += ` L${f(cx - half)},0 L${f(cx - half * 0.42)},${f(-h * 0.4)} L${f(cx - half * 0.7)},${f(-h * 0.38)} L${f(cx)},${f(-h)} L${f(cx + half * 0.7)},${f(-h * 0.38)} L${f(cx + half * 0.42)},${f(-h * 0.4)} L${f(cx + half)},0`;
+    x += half * (1.5 + rand(seed, i + 500) * 0.9);
+  }
+  return `${d} V4 Z`;
+}
+
+/** A mooring post, 46 tall, standing on (0, 0). Its rope is tied at (0, -34). */
+export function Post({ seed }: { seed: string }) {
+  return (
+    <>
+      <D d="M-6,2 V-42 Q0,-47 6,-42 V2 Q0,5 -6,2 Z" c="#9a8794" seed={`post${seed}`} gap={3.6} angle={84} fill={0.5} w={1.5} rough={0.7} />
+      <Line d="M-7,-36 H7 M-7,-32.5 H7" c={C.sand} seed={`knot${seed}`} w={2} />
+    </>
+  );
+}
+
+/** A lantern hung on a post's crook, from (0, 0): its light is at (0, 22). */
+export function Lantern({ seed }: { seed: string }) {
+  return (
+    <>
+      <Line d="M0,0 V7" c={C.iron} seed={`hook${seed}`} w={1.2} />
+      <D d="M-7,12 H7 L8.5,32 H-8.5 Z" c={C.yellow} seed={`pane${seed}`} gap={3} fill={0.75} w={1.4} rough={0.5} />
+      <D d="M-9,12 L0,5 L9,12 Z M-10,32 H10 V36 H-10 Z" c={C.iron} seed={`cap${seed}`} gap={3} fill={0.6} w={1.4} rough={0.5} />
+    </>
+  );
+}
+
+/** Reeds and a bulrush or two, about 70 tall, growing from (0, 0). */
+export function Reeds({ seed }: { seed: string }) {
+  const stems = [-20, -11, -3, 6, 14, 22];
+  const tip = (i: number): [number, number] => [f(stems[i] * 1.6 + (rand(seed, i) - 0.5) * 12), f(-44 - 26 * rand(seed, i + 9))];
+  return (
+    <>
+      <Line d={stems.map((x, i) => `M${x},4 Q${f(x * 1.05)},${f(tip(i)[1] * 0.5)} ${tip(i)[0]},${tip(i)[1]}`).join(" ")} c={C.green} seed={`reeds${seed}`} w={2} />
+      <D d={[1, 4].map((i) => ellipsePath(tip(i)[0], tip(i)[1] - 5, 2.6, 8)).join(" ")} c={C.brick} seed={`rush${seed}`} gap={2.6} fill={0.7} w={1.2} rough={0.5} />
+    </>
+  );
+}
+
+// ─── A field ─────────────────────────────────────────────────────────────────
+
+/** Long grass leaning in the wind along y = 0, `w` across and up to `tall`: blades in one stroke. */
+export function longGrass(w: number, tall: number, seed: string, gap = 9): string {
+  return Array.from({ length: Math.ceil(w / gap) + 2 }, (_, i) => {
+    const x = (i - 0.5 + rand(seed, i)) * gap;
+    const h = tall * (0.45 + 0.55 * rand(seed, i + 300));
+    const lean = h * (0.16 + 0.3 * rand(seed, i + 600));
+    return `M${f(x)},0 Q${f(x + lean * 0.2)},${f(-h * 0.6)} ${f(x + lean)},${f(-h)}`;
+  }).join(" ");
 }

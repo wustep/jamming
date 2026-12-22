@@ -2,6 +2,7 @@
 
 import { forwardRef, memo, useEffect, useImperativeHandle, useMemo, useRef, useState, type RefObject } from "react";
 import { STILL, roomFor, sceneFor, type Pose, type Room, type Tick } from "@/art/scenes";
+import { PAPER_TOOTH, washCss } from "@/art/scenes/light";
 import type { StyleId } from "@/music/types";
 import { Bunting } from "./Bunting";
 
@@ -66,6 +67,8 @@ export const Scenery = memo(forwardRef<SceneryHandle, SceneryProps>(function Sce
   const scene = useMemo(() => (room ? sceneFor(style, room) : null), [style, room]);
   const els = useRef(new Map<string, SVGSVGElement>());
   const energy = useRef({ v: 0.5, at: 0 });
+  /** Already in the still pose, for someone who asked for less motion. */
+  const held = useRef(false);
 
   useImperativeHandle(
     ref,
@@ -73,7 +76,14 @@ export const Scenery = memo(forwardRef<SceneryHandle, SceneryProps>(function Sce
       const reduced = typeof matchMedia === "undefined" ? null : matchMedia("(prefers-reduced-motion: reduce)");
       return {
         update(beat, perBar, target) {
-          if (!scene || reduced?.matches) return;
+          if (!scene) return;
+          if (reduced?.matches) {
+            // hold every part in its quiet pose, not wherever the last frame left it
+            if (!held.current) for (const p of scene.parts) Object.assign(els.current.get(p.id)?.style ?? {}, css(p.pose(STILL)));
+            held.current = true;
+            return;
+          }
+          held.current = false;
           const sec = performance.now() / 1000;
           const e = energy.current;
           // it follows the band over a couple of seconds, so the light rises with a build
@@ -98,7 +108,7 @@ export const Scenery = memo(forwardRef<SceneryHandle, SceneryProps>(function Sce
   if (!room || !scene) return null;
   return (
     <div key={style} className="scenery" data-scene={style} style={{ inset: `-${BLEED}px -${BLEED}px auto`, height: room.h }} aria-hidden>
-      <div className="scenery-wash" style={{ background: `linear-gradient(${scene.sky[0]}, ${scene.sky[1]} ${room.ground}px, ${scene.floor} ${room.ground}px)` }} />
+      <div className="scenery-wash" style={{ background: washCss(scene, room.ground, room.h) }} />
       <svg className="scenery-still" width={room.w} height={room.h}>
         {scene.back}
       </svg>
@@ -117,6 +127,7 @@ export const Scenery = memo(forwardRef<SceneryHandle, SceneryProps>(function Sce
           {p.node}
         </svg>
       ))}
+      <div className="scenery-tooth" style={{ backgroundImage: PAPER_TOOTH }} />
       {scene.bunting && <Bunting />}
     </div>
   );

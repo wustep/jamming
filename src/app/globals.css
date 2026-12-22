@@ -345,9 +345,14 @@ body {
   text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 6px var(--halo), 0 0 9px var(--halo);
 }
 .scenery-wash,
+.scenery-tooth,
 .scenery-still {
   position: absolute;
   inset: 0;
+}
+/* the paper's tooth, where the crayon skipped over it */
+.scenery-tooth {
+  opacity: 0.3;
 }
 .scenery-still,
 .scenery-part {
@@ -364,12 +369,13 @@ body {
   }
 }
 
+/* a soft halo behind whoever has the solo, and the pool of light they stand in */
 .spotlight {
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 60%,
-    color-mix(in srgb, var(--color-2) 55%, transparent),
-    transparent 70%
-  );
+  --beam: color-mix(in srgb, var(--color-2) 26%, var(--neutral-1));
+  background:
+    radial-gradient(ellipse 44% 7% at 50% 90%, color-mix(in srgb, var(--neutral-1) 88%, transparent) 25%, transparent),
+    radial-gradient(ellipse 50% 9% at 50% 90%, color-mix(in srgb, var(--beam) 80%, transparent) 40%, transparent),
+    radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--beam) 88%, transparent) 30%, color-mix(in srgb, var(--beam) 40%, transparent) 55%, transparent);
   transition: opacity var(--motion-large-duration) var(--motion-easing);
   border-radius: var(--radius-full);
 }

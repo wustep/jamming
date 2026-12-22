@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimalSprite, IDLE_STATE, isPhrasing, type SpriteHandle } from "@/art/AnimalSprite";
+import { SHADE } from "@/art/scenes";
 import { troopAudio } from "@/audio/engine";
 import { ANIMAL_LIST, ANIMALS, INSTRUMENTS } from "@/music/instruments";
 import { echoerFor, type Block } from "@/music/live";
@@ -27,6 +28,9 @@ function useWidth<T extends HTMLElement>() {
   }, []);
   return [ref, w] as const;
 }
+
+/** The top of a player's head, as a share of their width, up from their feet. */
+const HEAD_TOP = 0.92;
 
 /** Your place on stage while you play along. */
 const YOU = "you";
@@ -360,8 +364,8 @@ export function Stage() {
 
         <div
           ref={rowRef}
-          className="band-row relative flex flex-wrap items-end justify-center gap-x-xs gap-y-l pt-10"
-          style={{ "--per": n, "--per-narrow": perRowNarrow } as React.CSSProperties}
+          className="band-row relative flex flex-wrap items-start justify-center gap-x-xs gap-y-l pt-10"
+          style={{ "--per": n, "--per-narrow": perRowNarrow, "--stage-shade": SHADE[score?.frame.style ?? style] } as React.CSSProperties}
         >
           {band.map((m, i) => {
             const inst = INSTRUMENTS[m.instrument];
@@ -378,33 +382,37 @@ export function Stage() {
             const isIdea = !!doing && doing.id === idea?.technique.id;
             return (
               <div key={`${m.id}:${m.instrument}`} className="band-slot relative flex flex-col items-center">
-                <div
-                  ref={(el) => {
-                    spots.current.set(m.id, el);
-                  }}
-                  className="spotlight pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2"
-                  style={{ width: spriteW * 1.15, height: spriteW * 1.3, opacity: 0 }}
-                />
-                {(bubble || isThinking) && (
+                <div className="relative w-full">
+                  {/* the light falls behind them, and pools on the floor at their feet */}
                   <div
-                    // a new line is a new bubble: it pops in rather than swapping its words in place
-                    key={bubble ? `say:${bubble}` : "thinking"}
-                    className={`bubble absolute z-10 ${fit.right ? "bubble-right right-xs" : "left-xs"} w-max px-s py-xs text-m`}
-                    style={{ bottom: spriteW * 1.04, maxWidth: fit.maxWidth }}
-                  >
-                    {bubble ? bubble : <span className="thinking-dots" aria-label={`${m.name} is thinking`}><i>.</i><i>.</i><i>.</i></span>}
-                  </div>
-                )}
-                <div className={`transition-opacity duration-(--motion-large-duration) ease-small ${isMuted ? "opacity-40 grayscale-[0.6]" : ""}`}>
-                  <AnimalSprite
-                    ref={(h) => {
-                      sprites.current.set(m.id, h);
+                    ref={(el) => {
+                      spots.current.set(m.id, el);
                     }}
-                    animal={m.animal}
-                    instrument={m.instrument}
-                    size={spriteW}
-                    className="block h-auto w-full"
+                    className="spotlight pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2"
+                    style={{ width: spriteW * 1.2, height: spriteW * 1.2, opacity: 0 }}
                   />
+                  <div className={`relative transition-opacity duration-(--motion-large-duration) ease-small ${isMuted ? "opacity-40 grayscale-[0.6]" : ""}`}>
+                    <AnimalSprite
+                      ref={(h) => {
+                        sprites.current.set(m.id, h);
+                      }}
+                      animal={m.animal}
+                      instrument={m.instrument}
+                      size={spriteW}
+                      className="block h-auto w-full"
+                    />
+                  </div>
+                  {(bubble || isThinking) && (
+                    <div
+                      // a new line is a new bubble: it pops in rather than swapping its words in place
+                      key={bubble ? `say:${bubble}` : "thinking"}
+                      className={`bubble absolute z-10 ${fit.right ? "bubble-right right-xs" : "left-xs"} w-max px-s py-xs text-m`}
+                      // it sits on top of their head, never over their face
+                      style={{ bottom: spriteW * HEAD_TOP, maxWidth: fit.maxWidth }}
+                    >
+                      {bubble ? bubble : <span className="thinking-dots" aria-label={`${m.name} is thinking`}><i>.</i><i>.</i><i>.</i></span>}
+                    </div>
+                  )}
                 </div>
                 {m.id === YOU ? (
                   <div className="on-scenery -mt-xxs px-xs text-center">
