@@ -54,6 +54,7 @@ Rough outlines take their stroke widths from `--border-s/m/l` (`RoughStyle.weigh
 | Pick row / toggle | `.pick` + `data-selected`: takes, instrument picker, debug tabs, invite, mute | hover: neutral-9-transparent wash; selected: color-2-transparent highlighter |
 | Rough button | `RoughButton` tones | **plain**: hover is a color-2 hatch, selected is a color-2-transparent wash under a border-l outline (no hatch lines through the label). **primary / go**: solid color-1 / color-4 wash, on-accent label, border-l. **quiet**: neutral washes |
 | Pinned paper | `.director-card`, `.sticky-note`, `.bubble` | neutral-1 or color-6 fill, edge as `--border-shadow-m` (box-shadow, no native border), shadow-s/m |
+| Scenery | `.scenery` (`stage/Scenery.tsx`), `.on-scenery` | the drawn stage behind the band, one per style; words that stand on it keep a halo of neutral-1 |
 | Underlined field | `.sketch-select`, `.sketch-input` | inset bottom edge in ink at border-m; focus turns it into a color-3 border-l |
 
 ## Conversion record
@@ -70,6 +71,7 @@ Rough outlines take their stroke widths from `--border-s/m/l` (`RoughStyle.weigh
 | `duration-100/300`, `260ms ease`, bubble 220ms overshoot | small / large motion tokens | mapped |
 | Dark debug-tab pill | `.pick` highlighter, consistent with every other selection | mapped |
 | Animal, instrument and notation colours (`src/art/**`, `instruments.ts`, `sheet/render.ts`) | unchanged | intentional exception: artwork and stable per-animal encodings |
+| Scenery colours (`src/art/scenes/`) | their own pencils, let down toward the paper so the band stays in front | intentional exception: artwork, like the animals |
 | Form-strip section colours | `color-mix` of palette tokens; encoding unchanged (head yellow, solo blue, trade purple, intro/vamp green, tag red) | mapped (domain encoding preserved) |
 | Bar dividers in the form strip | 1px **dotted** native border in neutral-5 | intentional exception: a dotted line can't be drawn with box-shadow |
 | Playhead and score-highlight smoothing (`120ms ease`) in `SheetMusic.tsx` | unchanged | intentional exception: follows the audio clock, not UI motion |

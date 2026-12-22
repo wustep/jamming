@@ -1,11 +1,12 @@
-// The image a link unfurls with (Open Graph / Twitter): the band's portraits under the stage's
-// bunting, the take's title and what it is. Drawn on the server by next/og, which can't read the
+// The image a link unfurls with (Open Graph / Twitter): the band's portraits on the take's own
+// stage, the take's title and what it is. Drawn on the server by next/og, which can't read the
 // page's CSS, so the theme's light values are spelled out here (from globals.css).
 
 import { ImageResponse } from "next/og";
 import type { ReactElement } from "react";
 import { AnimalPortrait } from "@/art/AnimalPortrait";
 import { InstrumentIcon } from "@/art/InstrumentIcon";
+import { SceneStill, roomFor } from "@/art/scenes";
 import { svgString } from "@/art/svgString";
 import { Bunting } from "@/components/stage/Bunting";
 import type { ShareCard } from "@/state/card";
@@ -64,6 +65,12 @@ async function cardFonts() {
 
 const STAR = "M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7-6.2-3.7-6.2 3.7 1.6-7L2 9.2l7.1-.6z";
 
+/** Words over the scenery keep a halo of paper, as they do on the page (.on-scenery). */
+const HALO = "0 0 5px rgba(255,253,246,0.95), 0 0 10px rgba(255,253,246,0.8)";
+
+/** Where the portraits' chins are: the names and instruments go under them. */
+const FEET = 516;
+
 /** At most this many portraits fit across; the rest are counted. */
 const MAX_SHOWN = 6;
 
@@ -76,11 +83,18 @@ export async function shareCardImage(card: ShareCard | null): Promise<ImageRespo
   const more = (card?.band.length ?? 0) - shown.length;
   const face = Math.min(190, Math.floor(1000 / Math.max(3, shown.length)) - 24);
   const title = card?.title ?? "A band of doodled animals that improvise";
+  // Jamming's own card is the park, bunting and all: it's the brightest of the stages
+  const stage = card?.styleId ?? "pop";
+  const room = roomFor(CARD_SIZE.width, CARD_SIZE.height, FEET, face + 16, Math.max(1, card ? shown.length : 4), 24);
   const titleSize = title.length > 34 ? 60 : title.length > 22 ? 72 : 84;
 
   return new ImageResponse(
     (
       <div style={{ width: "100%", height: "100%", display: "flex", flexDirection: "column", background: THEME["--paper"], color: ink, fontFamily: "Hand", padding: "0 64px 40px" }}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img> */}
+        <img src={svgSrc(<SceneStill style={stage} room={room} />)} width={CARD_SIZE.width} height={CARD_SIZE.height} style={{ position: "absolute", top: 0, left: 0 }} alt="" />
+        {/* paper over the top of the scene, so the title reads */}
+        <div style={{ position: "absolute", top: 0, left: 0, width: CARD_SIZE.width, height: 380, display: "flex", backgroundImage: "linear-gradient(rgba(246,240,225,0.86), rgba(246,240,225,0.82) 70%, rgba(246,240,225,0))" }} />
         {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img> */}
         <img src={svgSrc(<Bunting />, { width: 1200, height: 64 })} width={1200} height={64} style={{ position: "absolute", top: 0, left: 0 }} alt="" />
         <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", marginTop: 84 }}>
@@ -100,7 +114,7 @@ export async function shareCardImage(card: ShareCard | null): Promise<ImageRespo
                     {/* eslint-disable-next-line @next/next/no-img-element -- next/og draws plain <img> */}
                     <img src={svgSrc(<InstrumentIcon instrument={p.instrument} size={Math.round(face * 0.42)} />)} width={Math.round(face * 0.42)} height={Math.round(face * 0.42)} style={{ position: "absolute", right: -10, bottom: -6 }} alt="" />
                   </div>
-                  <div style={{ display: "flex", fontFamily: "Script", fontSize: 34, color: p.ink, marginTop: 6 }}>
+                  <div style={{ display: "flex", fontFamily: "Script", fontSize: 34, color: p.ink, marginTop: 6, textShadow: HALO }}>
                     {p.name}
                     {p.leader ? (
                       // the hand fonts have no star
@@ -108,7 +122,7 @@ export async function shareCardImage(card: ShareCard | null): Promise<ImageRespo
                       <img src={svgSrc(<svg viewBox="0 0 24 24"><path d={STAR} fill={THEME["--pencil-red"]} /></svg>)} width={22} height={22} style={{ marginLeft: 6 }} alt="leader" />
                     ) : null}
                   </div>
-                  <div style={{ display: "flex", fontSize: 22, color: soft }}>{p.plays.toLowerCase()}</div>
+                  <div style={{ display: "flex", fontSize: 22, color: soft, textShadow: HALO }}>{p.plays.toLowerCase()}</div>
                 </div>
               ))}
               {more > 0 && <div style={{ display: "flex", fontSize: 32, color: soft, alignSelf: "center" }}>+{more} more</div>}

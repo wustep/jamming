@@ -327,6 +327,43 @@ body {
   }
 }
 
+/* the drawn stage behind the band (stage/Scenery.tsx): its colour runs out toward the form strip,
+   like a page that wasn't filled to the edge. The still drawing and each moving part are layers of
+   their own, so nothing here is repainted while the band plays. */
+.scenery {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  clip-path: inset(4px 4px 0 round var(--radius-xs));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-xxl)), transparent);
+  animation: scenery-in calc(2 * var(--motion-large-duration)) var(--motion-easing);
+}
+/* words over it keep a halo of paper, so a drape or a floorboard can pass behind them */
+.on-scenery {
+  --halo: color-mix(in srgb, var(--neutral-1) 75%, transparent);
+  text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 6px var(--halo), 0 0 9px var(--halo);
+}
+.scenery-wash,
+.scenery-still {
+  position: absolute;
+  inset: 0;
+}
+.scenery-still,
+.scenery-part {
+  will-change: transform;
+}
+.scenery-part {
+  position: absolute;
+  overflow: visible;
+  transform-origin: 0 0;
+}
+@keyframes scenery-in {
+  from {
+    opacity: 0;
+  }
+}
+
 .spotlight {
   background: radial-gradient(
     ellipse 50% 50% at 50% 60%,
@@ -628,6 +665,7 @@ body {
   .bubble,
   .chord-ink,
   .thinking-dots i,
+  .scenery,
   .key-dialog[open],
   .sheet-dialog[open] {
     animation: none;
