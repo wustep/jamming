@@ -1,5 +1,6 @@
 import { DrumMachine, Reverb, Scheduler, type Smplr, type StopFn } from "smplr";
 import type { InstrumentId, Member, NoteEvent, Score, StyleId } from "@/music/types";
+import { joinGap } from "@/music/bowing";
 import { INSTRUMENTS, isCymbal } from "@/music/instruments";
 import { STYLES } from "@/music/styles";
 import { applyFeel, beatAt, beatToSeconds, ghostVel, jitter, pocketOf, secAt, spbAt, type TempoMap } from "./feel";
@@ -26,7 +27,7 @@ import {
 } from "./packs";
 import { tuneRoom } from "./room";
 import { echoSeconds, echoSend, makeEchoBus, type EchoBus } from "./echo";
-import { bowedOf, planBow, type BowJoin, type BowPlan } from "./bowed";
+import { lineOf, type LineJoin, type LineVoice, type NotePlan } from "./line";
 import { VOICE_CAP, VoiceBook, drumRing } from "./voices";
 import { articulate, feelOf, metricLift, type PlayingFeel } from "@/music/playing";
 import { CountingStorage } from "./storage";
@@ -472,7 +473,7 @@ export class TroopAudio {
       .sort((a, b) => b.used - a.used);
     for (const e of idle.slice(SPARE_ENTRIES)) {
       try {
-        bowedOf(e.inst)?.dispose();
+        lineOf(e.inst)?.dispose();
         e.inst?.dispose();
       } catch {
         /* already gone */
@@ -898,7 +899,7 @@ export class TroopAudio {
     for (const e of this.entries.values()) {
       try {
         e.inst?.stop();
-        bowedOf(e.inst)?.stopAll();
+        lineOf(e.inst)?.stopAll();
       } catch {
         /* ignore */
       }
@@ -983,7 +984,7 @@ export class TroopAudio {
       const e = key ? this.entries.get(key) : undefined;
       try {
         e?.inst?.stop();
-        bowedOf(e?.inst)?.stopAll();
+        lineOf(e?.inst)?.stopAll();
       } catch {
         /* ignore */
       }
@@ -1170,9 +1171,9 @@ export class TroopAudio {
         const event: SmplrNote = { note: p, velocity, time };
         if (live.instrument === "piano" && entry.pack === "salamander") event.lpfCutoffHz = 1800 + Math.pow(vel, 1.4) * 14000;
         if (RELEASE_SEC[live.instrument] !== undefined) event.ampRelease = RELEASE_SEC[live.instrument];
-        // a bowed voice holds the note itself (its smplr instrument only carries the channel)
-        const bowed = bowedOf(entry.inst);
-        stop = bowed ? bowed.hold(p, clamp(vel, 0, 1), time ?? ctx.currentTime) : entry.inst.start(event);
+        // a line voice holds the note itself (its smplr instrument only carries the channel)
+        const line = lineOf(entry.inst);
+        stop = line ? line.hold(p, clamp(vel, 0, 1), time ?? ctx.currentTime) : entry.inst.start(event);
       }
       live.held.set(pitch, stop);
     } catch (err) {
@@ -1327,20 +1328,40 @@ export class TroopAudio {
     return this.t0 + this.sec(applyFeel(note.start, swing)) + track.pocket(note) + jitter(timingAmt, track.memberId, note.start, note.pitch, "t");
   }
 
-  /** A bowed line's note: joined to its neighbours the way it's bowed (bowed.ts). */
-  private bowedPlan(track: Track, i: number, time: number, vel: number, pitch: number, dur: number, swing: number): BowPlan {
+  /** A line's note, joined to its neighbours the way it's bowed or blown (line.ts). */
+  private linePlan(voice: LineVoice, track: Track, i: number, time: number, vel: number, pitch: number, dur: number, swing: number): NotePlan {
     const notes = track.notes;
     const note = notes[i];
-    const prev = i > 0 ? notes[i - 1] : null;
-    const next = notes[i + 1];
-    const joins = (a: NoteEvent, b: NoteEvent) => a.art !== "pizz" && b.art !== "pizz" && Math.abs(b.start - (a.start + a.dur)) < 1e-4;
-    const join: BowJoin = prev && joins(prev, note) ? (note.slur ? "slur" : "change") : "fresh";
+    // a part that plays more than one note at a time joins the voice that moves to (or from) this
+    // one, and plays through the small gaps it was written with, which nobody closed for it
+    const poly = INSTRUMENTS[track.instrument].poly;
+    const slack = (a: NoteEvent) => (poly && a.art !== "staccato" ? joinGap(a.dur) : 1e-4);
+    const joins = (a: NoteEvent, b: NoteEvent) => a.art !== "pizz" && b.art !== "pizz" && b.start > a.start + 1e-6 && Math.abs(b.start - (a.start + a.dur)) < slack(a);
+    const near = (from: number, step: 1 | -1, ok: (n: NoteEvent) => boolean) => {
+      let best: NoteEvent | null = null;
+      for (let j = from, k = 0; k < (poly ? 6 : 1) && notes[j]; j += step, k++) if (ok(notes[j]) && (!best || Math.abs(notes[j].pitch - note.pitch) < Math.abs(best.pitch - note.pitch))) best = notes[j];
+      return best;
+    };
+    const before = near(i - 1, -1, (n) => joins(n, note));
+    const join: LineJoin = before ? (note.slur ? "slur" : "change") : "fresh";
     // the next note it runs into (not past the loop's end, where it would start over)
-    const nx = next && joins(note, next) && !(this.loop && next.start >= this.loopEndBeat() - 1e-9) ? next : null;
+    const inLoop = (n: NoteEvent) => !(this.loop && n.start >= this.loopEndBeat() - 1e-9);
+    const nx = near(i + 1, 1, (n) => joins(note, n) && inLoop(n));
     const nextIn = nx ? Math.max(0.02, this.noteTime(track, nx, swing) - time) : null;
-    return planBow(
+    const after = notes[i + 1];
+    const rest = nx || !after || !inLoop(after) ? null : this.noteTime(track, after, swing) - time - dur;
+    return voice.plan(
       { time, dur, pitch, vel, art: note.art, slur: note.slur },
-      { join, prevPitch: prev?.pitch ?? null, nextIn, nextSlur: !!nx?.slur, style: this.score?.frame?.style ?? "swing", seed: this.score?.settings?.seed },
+      {
+        join,
+        prevPitch: (before ?? notes[i - 1])?.pitch ?? null,
+        nextIn,
+        nextSlur: !!nx?.slur,
+        rest,
+        style: this.score?.frame?.style ?? "swing",
+        articulation: track.feel.articulation,
+        seed: this.score?.settings?.seed,
+      },
     );
   }
 
@@ -1426,10 +1447,10 @@ export class TroopAudio {
           while (pitch < range[0] - 12) pitch += 12;
           while (pitch > range[1] + 12) pitch -= 12;
         }
-        // a bowed line plays through its own voice: slurs, swells, vibrato (bowed.ts)
-        const bowed = note.art === "pizz" ? undefined : bowedOf(inst);
-        if (bowed) {
-          bowed.play(this.bowedPlan(track, index, time, vel, pitch, Math.max(0.03, span), swing));
+        // a line plays through its own voice: slurs, swells, vibrato (line.ts)
+        const line = note.art === "pizz" ? undefined : lineOf(inst);
+        if (line) {
+          line.play(this.linePlan(line, track, index, time, vel, pitch, Math.max(0.03, span), swing));
           this.stats.scheduled++;
           this.stats.perMember[id] = (this.stats.perMember[id] ?? 0) + 1;
           return;

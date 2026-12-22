@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { DRUM, INSTRUMENTS } from "@/music/instruments";
 import { LANES } from "@/music/notation";
 import type { InstrumentId } from "@/music/types";
-import { noteMidi } from "./bowed";
+import { noteMidi } from "./line";
 import type { Smplr, SmplrPreset } from "smplr";
 import {
   acousticKitPreset,

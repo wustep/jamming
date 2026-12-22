@@ -1,7 +1,7 @@
 import type { AnimalId } from "@/music/types";
 import { ANIMALS } from "@/music/instruments";
-import { Blush, Mouth, animalArt } from "./animals";
-import { PENCIL, hash } from "./sketch";
+import { Blush, Mouth, Pupil, Sclera, animalArt } from "./animals";
+import { hash } from "./sketch";
 
 /** Head-only doodle for pickers and chat avatars. */
 export function AnimalPortrait({ animal, size = 64, className }: { animal: AnimalId; size?: number; className?: string }) {
@@ -17,8 +17,8 @@ export function AnimalPortrait({ animal, size = 64, className }: { animal: Anima
       <Blush at={art.face.blush[1]} seed={sd + 1} />
       {art.face.eyes.map((e, i) => (
         <g key={i} transform={`translate(${e.x} ${e.y})`}>
-          <ellipse rx={r} ry={r * 1.1} fill={PENCIL} />
-          <circle cx={-r * 0.32} cy={-r * 0.38} r={r * 0.34} fill="#fffdf4" />
+          {art.face.sclera && <Sclera r={art.face.sclera} />}
+          <Pupil r={r} />
         </g>
       ))}
       {art.front}

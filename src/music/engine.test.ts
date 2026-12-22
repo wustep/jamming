@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildFrame, defaultStandardLength, FREE_LENGTHS, lengthLabel, lengthOptions, lengthTitle, snapLength } from "./form";
+import { buildFrame, defaultStandardLength, FREE_LENGTHS, lengthLabel, lengthOptions, lengthTitle, liftAt, snapLength } from "./form";
 import { DRUM, INSTRUMENTS, defaultMembers } from "./instruments";
 import { defaultSettings, generateLocal } from "./local";
 import { parseDrumGrid, parseNotes } from "./notation";
@@ -749,7 +749,8 @@ describe("playing like a band", () => {
         // same rhythm everywhere; same notes too unless the cadence bends a held note into a new chord
         expect(here).toEqual(there);
         if (bp.chords.length === score.plan[src].chords.length) {
-          expect(inBar(score.parts.fox, bp.index).map((n) => n.pitch)).toEqual(inBar(score.parts.fox, src).map((n) => n.pitch));
+          // (a pop band's last chorus can be up a step: lift.test.ts)
+          expect(inBar(score.parts.fox, bp.index).map((n) => n.pitch - liftAt(score.frame, bp.index))).toEqual(inBar(score.parts.fox, src).map((n) => n.pitch));
         }
       }
     }
@@ -1086,7 +1087,14 @@ describe("the tune coming back", () => {
     for (const style of STYLE_LIST)
       for (const seed of [1, 2, 3, 4]) {
         const { score } = generateLocal({ ...defaultSettings(band), style, bars: 16, seed }, band);
-        const chordsOf = (b: number) => score.frame.chords[b].map((c) => `${c.symbol}@${c.beat}`).join(" ");
+        // read in the home key: a pop band's last chorus can be the same changes up a step
+        const chordsOf = (b: number) =>
+          score.frame.chords[b]
+            .map((c) => {
+              const { root, quality } = parseChord(c.symbol);
+              return `${mod(root - liftAt(score.frame, b), 12)}${quality}@${c.beat}`;
+            })
+            .join(" ");
         score.plan.forEach((bp, bar) => {
           const m = /^@head (\d+)/.exec(bp.directives?.[score.settings.leaderId] ?? "");
           if (!m) return;

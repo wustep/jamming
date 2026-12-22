@@ -56,7 +56,7 @@ function MemberRow({ m, members, onChange, onRemove }: { m: Member; members: Mem
           {m.name}
         </div>
         <RoughButton seed={`inst-${m.id}`} className="tap px-xs py-xxs text-s" onClick={() => setOpen((o) => !o)} aria-expanded={open} title={`Choose ${m.name}'s instrument`}>
-          <span className="inline-flex items-center gap-xxs whitespace-nowrap">
+          <span className="flex items-center gap-xxs whitespace-nowrap">
             <InstrumentIcon instrument={m.instrument} size={20} />
             {INSTRUMENTS[m.instrument].name}
           </span>
@@ -307,17 +307,18 @@ export function ControlPanel() {
           />
         ))}
         {members.length < 6 && free.length > 0 && (
-          <div className="mt-xs flex flex-wrap items-center gap-xxs" role="group" aria-label="Invite to the band">
+          // whoever isn't playing waits in one row, however many there are: they stand a little closer
+          <div className="waiting-room mt-xs" role="group" aria-label="Invite to the band">
             {free.map((a: AnimalId) => (
               <button
                 key={a}
                 type="button"
                 onClick={() => setMembers([...members, { id: a, animal: a, name: ANIMALS[a].name, instrument: ANIMALS[a].defaultInstrument }])}
-                className="pick tap rounded-full p-xxs"
+                className="pick tap rounded-full py-xxs"
                 title={`Invite ${ANIMALS[a].name} the ${ANIMALS[a].species}`}
                 aria-label={`Invite ${ANIMALS[a].name}`}
               >
-                <AnimalPortrait animal={a} size={30} />
+                <AnimalPortrait animal={a} size={34} />
               </button>
             ))}
           </div>

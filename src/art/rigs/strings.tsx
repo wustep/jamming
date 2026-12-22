@@ -2,6 +2,7 @@
 // direction and bow speed all come from the notes actually sounding.
 
 import { L, S, ellipsePath, hash, mix } from "../sketch";
+import { Cup } from "./parts";
 import { type Mat, type Pt, ap, approach, attr, chain, clamp, rot, scl, tr } from "../affine";
 import { VIBRATO_HZ, phraseArc, vibratoAt } from "@/music/bowing";
 import { OPEN, stopFrac, stringFor } from "../fingering";
@@ -194,10 +195,7 @@ function bowedUpdate(geo: BowGeo, c: RigCtx, f: Frame) {
   const perp = { x: dn.y, y: -dn.x };
   const frog = { x: bowHand.x - dn.x * 4 * pz, y: bowHand.y - dn.y * 4 * pz };
   const tip = { x: frog.x + dn.x * geo.bowLen, y: frog.y + dn.y * geo.bowLen };
-  c.bag.set("hair", "x1", frog.x);
-  c.bag.set("hair", "y1", frog.y);
-  c.bag.set("hair", "x2", tip.x);
-  c.bag.set("hair", "y2", tip.y);
+  setHair(c, frog, tip);
   c.bag.set("stick", "x1", frog.x + perp.x * 3);
   c.bag.set("stick", "y1", frog.y + perp.y * 3);
   c.bag.set("stick", "x2", tip.x + perp.x * 2);
@@ -240,13 +238,48 @@ function bowedUpdate(geo: BowGeo, c: RigCtx, f: Frame) {
   }
 }
 
+/** The bow's hair, frog to tip (and the line round it, so it shows on a pale animal). */
+function setHair(c: RigCtx, frog: Pt, tip: Pt) {
+  for (const k of ["hair", "hairInk"]) {
+    c.bag.set(k, "x1", frog.x);
+    c.bag.set(k, "y1", frog.y);
+    c.bag.set(k, "x2", tip.x);
+    c.bag.set(k, "y2", tip.y);
+  }
+}
+
+/** Two f-holes, `x` either side of the middle and about `h` tall, centred on `y`: cut, not sketched. */
+function FHoles({ x, y, h, w = 1.3, turn }: { x: number; y: number; h: number; w?: number; turn?: boolean }) {
+  const f = (k: number) => {
+    const q = h / 2;
+    return `M${(k * (x - h * 0.13)).toFixed(1)} ${(y - q * 0.82).toFixed(1)} C${(k * (x - h * 0.02)).toFixed(1)} ${(y - q * 1.12).toFixed(1)} ${(k * (x + h * 0.02)).toFixed(1)} ${(y - q * 0.5).toFixed(1)} ${(k * x).toFixed(1)} ${y} S${(k * (x + h * 0.02)).toFixed(1)} ${(y + q * 1.12).toFixed(1)} ${(k * (x + h * 0.13)).toFixed(1)} ${(y + q * 0.82).toFixed(1)}`;
+  };
+  return (
+    <g transform={turn ? "rotate(90)" : undefined} stroke={mix(WOOD_INK, "#000", 0.3)} fill="none" strokeLinecap="round">
+      <path d={`${f(1)} ${f(-1)}`} strokeWidth={w} />
+      <path d={`M${x - h * 0.1} ${y} h${h * 0.2} M${-x - h * 0.1} ${y} h${h * 0.2}`} strokeWidth={w * 0.6} />
+    </g>
+  );
+}
+
 function bowParts(c: RigCtx) {
   return (
     <g>
-      <line ref={c.bag.r("hair")} stroke={HAIR} strokeWidth={2.2} strokeLinecap="round" />
-      <line ref={c.bag.r("stick")} stroke={BOW} strokeWidth={2} strokeLinecap="round" />
-      <circle ref={c.bag.r("frog")} r={3.2} fill="#2c2a35" />
+      <line ref={c.bag.r("hairInk")} stroke="#8a7a5a" strokeWidth={2.8} strokeOpacity={0.55} strokeLinecap="round" />
+      <line ref={c.bag.r("hair")} stroke={HAIR} strokeWidth={1.9} strokeLinecap="round" />
+      <line ref={c.bag.r("stick")} stroke={BOW} strokeWidth={2.2} strokeLinecap="round" />
+      <circle ref={c.bag.r("frog")} r={3.4} fill="#2c2a35" stroke={mix(BOW, "#000", 0.4)} strokeWidth={0.8} />
     </g>
+  );
+}
+
+/** The scroll at the end of a pegbox. */
+function Scroll({ x, y, r, fill }: { x: number; y: number; r: number; fill: string }) {
+  return (
+    <>
+      <circle cx={x} cy={y} r={r} fill={fill} stroke={WOOD_INK} strokeWidth={1.4} />
+      <path d={`M${x - r * 0.1} ${y + r * 0.55} a${r * 0.55} ${r * 0.55} 0 1 1 ${r * 0.5} ${-r * 0.5} a${r * 0.26} ${r * 0.26} 0 1 1 ${-r * 0.42} ${-r * 0.06}`} stroke={WOOD_INK} strokeWidth={1.1} fill="none" strokeLinecap="round" />
+    </>
   );
 }
 
@@ -282,7 +315,8 @@ const VIOLIN: BowGeo = {
 
 export const violin: Rig = {
   follow: "head",
-  arm: { reach: 78 },
+  // the elbows hang: held straight out, the bow arm read as a wing
+  arm: { reach: 78, pole: { x: 0.34, y: 1.1, z: 0.4 } },
   render(c) {
     const s = hash(c.animal + "vln");
     return {
@@ -295,17 +329,20 @@ export const violin: Rig = {
             hatch={WOOD_HATCH}
             seed={s}
             gap={2.8}
+            rough={0.7}
+            w={1.9}
           />
-          <L d="M-11 -7 q2 2 0 4 q-2 2 0 4 M-11 3 q2 2 0 4" ink={WOOD_INK} seed={s + 1} w={1.1} />
-          <S d={ellipsePath(-26, 7, 5, 3.5)} ink="#1f1c26" base="#3b3446" seed={s + 2} w={1} />
+          <FHoles x={8.4} y={11} h={9} w={1.1} turn />
+          <ellipse cx={-26} cy={7.4} rx={5} ry={3.6} fill="#3b3446" stroke="#1f1c26" strokeWidth={1} />
           <path d="M-4 -3.4 L63 -2.6 L63 2.6 L-4 3.4 Z" fill={BOARD} />
           <path d="M-24 -2 L-20 -4 L-20 4 L-24 2 Z" fill={BOARD} />
           <path d="M-14 -5 V5" stroke={WOOD_INK} strokeWidth={1.6} />
           {[0, 1, 2, 3].map((i) => (
             <path key={i} ref={c.bag.r("str" + i)} d={`M-22 ${VIOLIN.across(i)} H63`} stroke={STRING} strokeWidth={0.7} />
           ))}
-          <S d="M63 -3 H70 V3 H63 Z" ink={WOOD_INK} base={WOOD} seed={s + 3} w={1.1} />
-          <S d={ellipsePath(73, 0, 4.2, 4.2)} ink={WOOD_INK} base={WOOD} seed={s + 4} w={1.2} />
+          <path d="M66 -4 v-3.4 M70 -4 v-3.4 M65 4 v3.4 M69 4 v3.4" stroke={BOARD} strokeWidth={1.8} strokeLinecap="round" />
+          <path d="M63 -3 L71 -3.4 L71 3.4 L63 3 Z" fill={WOOD} stroke={WOOD_INK} strokeWidth={1.2} strokeLinejoin="round" />
+          <Scroll x={74.5} y={0} r={4.4} fill={WOOD} />
         </g>
       ),
       held: bowParts(c),
@@ -331,8 +368,9 @@ const VC = {
     return (3 - 2 * i) + ((4.5 - 3 * i) - (3 - 2 * i)) * t;
   },
 };
-const VC_TILT = 17;
-const VC_ENDPIN: Pt = { x: 110, y: 251 };
+/** Leaning far enough over that the neck passes beside the player's face, not across an eye. */
+const VC_TILT = 20;
+const VC_ENDPIN: Pt = { x: 111, y: 251 };
 const VC_BOW = 100;
 
 function vcPlace(c: RigCtx, f: Frame): Mat {
@@ -393,10 +431,11 @@ export const cello: Rig = {
             hatch={WOOD_HATCH}
             seed={s}
             gap={3}
+            rough={0.75}
           />
           {/* purfling + f-holes */}
-          <L d="M-9 -2 q-3 6 0 11 q3 5 0 11 M9 -2 q3 6 0 11 q-3 5 0 11" ink={WOOD_INK} seed={s + 1} w={1.3} />
-          <path d="M-10.5 -3 h3 M-10.5 20 h3 M7.5 -3 h3 M7.5 20 h3" stroke={WOOD_INK} strokeWidth={1.2} />
+          <path d="M0 -42 C-11 -42 -21 -37 -21 -27 M0 42 C15 42 27 37 27 24" stroke={WOOD_INK} strokeOpacity={0.35} strokeWidth={1} fill="none" strokeLinecap="round" />
+          <FHoles x={11} y={14} h={23} w={1.6} />
           {/* neck + fingerboard + tailpiece */}
           <path d="M-3.6 -46 L-3 -86 L3 -86 L3.6 -46 Z" fill={mix(WOOD, "#000", 0.25)} />
           <path d={fb(VC.nut, VC.fbEnd)} fill={BOARD} />
@@ -414,10 +453,9 @@ export const cello: Rig = {
             />
           ))}
           {/* pegbox + scroll */}
-          <S d="M-3.5 -86 L-4 -100 L4 -100 L3.5 -86 Z" ink={WOOD_INK} base={WOOD} seed={s + 2} w={1.1} />
-          <path d="M-5 -90 h-3 M-5 -95 h-3 M5 -91 h3 M5 -96 h3" stroke={WOOD_INK} strokeWidth={2} strokeLinecap="round" />
-          <S d={ellipsePath(0, -105, 5.4, 5.6)} ink={WOOD_INK} base={WOOD} seed={s + 3} w={1.3} />
-          <path d="M0 -105 m-2 0 a2 2 0 1 1 2 2" stroke={WOOD_INK} strokeWidth={1} fill="none" />
+          <path d="M-5 -90 h-3.4 M-5 -95.5 h-3.4 M5 -91 h3.4 M5 -96.5 h3.4" stroke={BOARD} strokeWidth={2.2} strokeLinecap="round" />
+          <path d="M-3.5 -86 L-4.2 -101 L4.2 -101 L3.5 -86 Z" fill={WOOD} stroke={WOOD_INK} strokeWidth={1.3} strokeLinejoin="round" />
+          <Scroll x={0} y={-105} r={5.4} fill={WOOD} />
         </g>
       ),
       held: bowParts(c),
@@ -511,10 +549,7 @@ export const cello: Rig = {
     const frog = { x: hand.x - dn.x * 4 * pz, y: hand.y - dn.y * 4 * pz };
     const tip = { x: frog.x + dn.x * VC_BOW, y: frog.y + dn.y * VC_BOW };
     const bp = { x: dn.y, y: -dn.x };
-    c.bag.set("hair", "x1", frog.x);
-    c.bag.set("hair", "y1", frog.y);
-    c.bag.set("hair", "x2", tip.x);
-    c.bag.set("hair", "y2", tip.y);
+    setHair(c, frog, tip);
     c.bag.set("stick", "x1", frog.x + bp.x * 3);
     c.bag.set("stick", "y1", frog.y + bp.y * 3);
     c.bag.set("stick", "x2", tip.x + bp.x * 2);
@@ -562,10 +597,11 @@ const CB = {
     return (3.3 - 2.2 * i) + ((5.6 - 3.7 * i) - (3.3 - 2.2 * i)) * t;
   },
 };
-const CB_TILT = 2;
-const CB_ENDPIN: Pt = { x: 150, y: 251 };
+/** Leaning out from the player: upright, its neck ran straight up across an eye. */
+const CB_TILT = 8.5;
+const CB_ENDPIN: Pt = { x: 152, y: 251 };
 
-const CB_SCALE = 0.94;
+const CB_SCALE = 0.88;
 
 function cbPlace(f: Frame): Mat {
   const th = CB_TILT + Math.sin(f.t * 1.2) * 0.6;
@@ -577,7 +613,8 @@ function cbPlace(f: Frame): Mat {
 export const bass: Rig = {
   follow: "world",
   // the tallest instrument: the arms reach up the neck and down across the belly
-  arm: { reach: 80 },
+  arm: { reach: 84 },
+  shadow: 72,
   render(c) {
     const s = hash(c.animal + "cb");
     const fb = `M${(CB.sx(3, CB.nut) - 1.8).toFixed(1)} ${CB.nut} L${(CB.sx(0, CB.nut) + 1.8).toFixed(1)} ${CB.nut} L${(CB.sx(0, CB.fbEnd) + 2.4).toFixed(1)} ${CB.fbEnd} L${(CB.sx(3, CB.fbEnd) - 2.4).toFixed(1)} ${CB.fbEnd} Z`;
@@ -592,9 +629,10 @@ export const bass: Rig = {
             hatch="#c27a3d"
             seed={s}
             gap={3.2}
+            rough={0.75}
           />
-          <L d="M-12 2 q-4 8 0 15 q4 8 0 15 M12 2 q4 8 0 15 q-4 8 0 15" ink={WOOD_INK} seed={s + 1} w={1.4} />
-          <path d="M-13.5 1 h3 M-13.5 32 h3 M10.5 1 h3 M10.5 32 h3" stroke={WOOD_INK} strokeWidth={1.3} />
+          <path d="M-4 -55 C-12 -53 -18 -40 -21 -28 M4 57 C20 57 32 54 35 42" stroke="#fffdf4" strokeOpacity={0.35} strokeWidth={1.4} fill="none" strokeLinecap="round" />
+          <FHoles x={14.5} y={17} h={30} w={1.8} />
           <path d="M-4.2 -60 L-3.4 -112 L3.4 -112 L4.2 -60 Z" fill={mix("#9a5424", "#000", 0.25)} />
           <path d={fb} fill={BOARD} />
           <path d="M-5.5 38 L5.5 38 L4 54 L-4 54 Z" fill={BOARD} />
@@ -610,10 +648,13 @@ export const bass: Rig = {
               fill="none"
             />
           ))}
-          <S d="M-4 -112 L-4.5 -128 L4.5 -128 L4 -112 Z" ink={WOOD_INK} base="#9a5424" seed={s + 2} w={1.1} />
-          <path d="M-5.5 -116 h-4 M-5.5 -123 h-4 M5.5 -117 h4 M5.5 -124 h4" stroke="#c9c5d6" strokeWidth={2.2} strokeLinecap="round" />
-          <S d={ellipsePath(0, -134, 6, 6.2)} ink={WOOD_INK} base="#9a5424" seed={s + 3} w={1.3} />
-          <path d="M0 -134 m-2.4 0 a2.4 2.4 0 1 1 2.4 2.4" stroke={WOOD_INK} strokeWidth={1.1} fill="none" />
+          {/* the machine heads, two a side, and the scroll */}
+          <path d="M-4.6 -116.5 h-2.8 M-4.6 -124 h-2.8 M4.6 -117.5 h2.8 M4.6 -125 h2.8" stroke="#6d6a75" strokeWidth={1.8} strokeLinecap="round" />
+          {([[-7.9, -116.5], [-7.9, -124], [7.9, -117.5], [7.9, -125]] as const).map(([x, y]) => (
+            <Cup key={y} x={x} y={y} r={1.8} ink="#6d6a75" fill="#e3e2ea" />
+          ))}
+          <path d="M-4 -112 L-4.8 -129 L4.8 -129 L4 -112 Z" fill="#9a5424" stroke={WOOD_INK} strokeWidth={1.4} strokeLinejoin="round" />
+          <Scroll x={0} y={-134} r={6.2} fill="#9a5424" />
         </g>
       ),
     };
@@ -649,8 +690,9 @@ export const bass: Rig = {
     const through = Math.max(0, pull * (1 - ready));
     // the swing back arcs out from the body a touch, rather than dragging back along the string
     const back = age > 0.05 && age < 0.35 ? Math.sin(((age - 0.05) / 0.3) * Math.PI) * (1 - ready) : 0;
-    const py = CB.fbEnd + 3 + damp(m, "fingerY", (m.finger ?? 0) * 4, f.dt, 0.06);
-    const pluckLocal = { x: CB.sx(m.strS, py) - 7 + through * 9, y: py + through * 4 - back * 2.5 };
+    // at the end of the fingerboard, where a jazz player plucks
+    const py = CB.fbEnd - 1 + damp(m, "fingerY", (m.finger ?? 0) * 4, f.dt, 0.06);
+    const pluckLocal = { x: CB.sx(m.strS, py) - 7 + through * 9, y: py + through * 2 - back * 2.5 };
     f.arms.L = { hand: ap(W, pluckLocal.x, pluckLocal.y), pawRot: 60 - through * 18 };
     // a shift up or down the neck travels at a hand's speed, however far it goes. The paw sits
     // behind the neck just below the stopping finger, which reaches up to the note, and presses
@@ -664,7 +706,7 @@ export const bass: Rig = {
       const ring = age < 1.2 && i === str ? hit(age, 0.35) : 0;
       c.bag.tf("str" + i, ring > 0.02 ? `translate(${(Math.sin(f.t * 70) * ring * 1.6).toFixed(2)} 0)` : "");
     }
-    f.look.lean = -1.5 + hit(age, 0.2) * 1.2;
+    f.look.lean = -0.6 + hit(age, 0.2) * 1.2;
     f.look.dip = hit(age, 0.15) * 1.5;
   },
 };
@@ -690,15 +732,23 @@ export const guitar: Rig = {
             hatch="#d9a65a"
             seed={s}
             gap={3.2}
+            rough={0.75}
           />
-          <S d={ellipsePath(4, 0, 7, 7)} ink="#3b2a1a" base="#3b2a1a" seed={s + 1} w={1.2} />
+          {/* the pickguard, the rosette round the sound hole, and the bridge */}
+          <path d="M8 6.5 C14 7 19 9 19 13.5 C13 18 6 15 1 11.5 C3 10.4 6 8.8 8 6.5 Z" fill="#8a4a24" fillOpacity={0.75} />
+          <circle cx={4} cy={0} r={9} fill="none" stroke={WOOD_INK} strokeWidth={1.1} strokeOpacity={0.8} />
+          <circle cx={4} cy={0} r={6.6} fill="#3b2a1a" />
           <path d="M26 -4.2 L104 -3.4 L104 3.4 L26 4.2 Z" fill="#6b3a12" />
           <path d={Array.from({ length: 10 }, (_, i) => `M${(GTR_NUT - 134 * stopFrac(i + 1)).toFixed(1)} -3.8 v7.6`).join(" ")} stroke="#c9c5d6" strokeWidth={0.8} />
-          <path d="M-32 -6 h5 v12 h-5 Z" fill="#3b2a1a" />
+          <path d="M-33.5 -7.5 L-27 -7 V7 L-33.5 7.5 Z" fill="#3b2a1a" stroke="#3b2a1a" strokeWidth={0.8} strokeLinejoin="round" />
+          <circle cx={57} cy={0} r={1.1} fill={STRING} />
           {[0, 1, 2, 3, 4, 5].map((i) => (
             <path key={i} ref={c.bag.r("str" + i)} d={`M-30 ${GTR_Y(i)} H104`} stroke={STRING} strokeWidth={0.6} />
           ))}
-          <S d="M104 -5 L122 -7 L122 7 L104 5 Z" ink={WOOD_INK} base="#9a5424" seed={s + 2} w={1.1} />
+          <path d="M108 -5 v-4 M114 -5.6 v-4 M120 -6 v-4 M108 5 v4 M114 5.6 v4 M120 6 v4" stroke="#8f8a99" strokeWidth={2.4} strokeLinecap="round" />
+          <path d="M103.5 -4.4 L123 -6.8 Q125.5 0 123 6.8 L103.5 4.4 Z" fill="#9a5424" stroke={WOOD_INK} strokeWidth={1.4} strokeLinejoin="round" />
+          <path d="M108.5 -2.6 v0.1 M114.5 -3 v0.1 M120 -3.4 v0.1 M108.5 2.6 v0.1 M114.5 3 v0.1 M120 3.4 v0.1" stroke="#e3e2ea" strokeWidth={1.8} strokeLinecap="round" />
+          <path d="M104 -3.8 V3.8" stroke="#fffaf0" strokeWidth={1.6} />
         </g>
       ),
     };

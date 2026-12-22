@@ -63,6 +63,8 @@ export interface SheetModel {
   bpb: number;
   keySpec: string;
   spelling: { letter: number; alter: number }[];
+  /** A key change: the bar it comes in (a system starts there), and how it's written from then on. */
+  lift: { bar: number; keySpec: string; spelling: { letter: number; alter: number }[] } | null;
   staffs: StaffSpec[];
   chords: ChordChange[][];
   sectionStarts: Map<number, string>;
@@ -80,6 +82,9 @@ export interface SheetModel {
   staffY: number[];
   expandMs: number;
 }
+
+/** The key signature and spelling a bar is written in. */
+export const keyOf = (model: Pick<SheetModel, "keySpec" | "spelling" | "lift">, bar: number) => (model.lift && bar >= model.lift.bar ? model.lift : model);
 
 /** Bars [first, end) of a system. */
 export function rowRange(model: Pick<SheetModel, "rowStart" | "bars">, row: number): [number, number] {
@@ -214,6 +219,7 @@ export function buildModel(score: Score, rowStart?: number[]): SheetModel {
     bpb,
     keySpec: keySpec(key),
     spelling: spellingTable(key),
+    lift: score.frame?.lift ? { bar: score.frame.lift.bar, keySpec: keySpec(score.frame.lift.key), spelling: spellingTable(score.frame.lift.key) } : null,
     staffs,
     chords,
     sectionStarts,

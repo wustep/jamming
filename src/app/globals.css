@@ -327,12 +327,75 @@ body {
   }
 }
 
+/* the animals waiting to be asked: always one row, each with an even share of it. A finger's height
+   on a phone, and up to a finger's width: ten of them stand closer than seven. */
+.waiting-room {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 3rem);
+}
+.waiting-room > button {
+  min-width: 0;
+}
+.waiting-room svg {
+  max-width: 100%;
+  height: auto;
+  transition: transform var(--motion-duration) var(--motion-easing);
+}
+/* pick me */
+.waiting-room > button:hover svg {
+  transform: translateY(calc(-1 * var(--space-xxs))) rotate(-5deg);
+}
+
+/* the drawn stage behind the band (stage/Scenery.tsx): its colour runs out toward the form strip,
+   like a page that wasn't filled to the edge. The still drawing and each moving part are layers of
+   their own, so nothing here is repainted while the band plays. */
+.scenery {
+  position: absolute;
+  overflow: hidden;
+  pointer-events: none;
+  isolation: isolate;
+  clip-path: inset(4px 4px 0 round var(--radius-xs));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - var(--space-xxl)), transparent);
+  animation: scenery-in calc(2 * var(--motion-large-duration)) var(--motion-easing);
+}
+/* words over it keep a halo of paper, so a drape or a floorboard can pass behind them */
+.on-scenery {
+  --halo: color-mix(in srgb, var(--neutral-1) 75%, transparent);
+  text-shadow: 0 0 2px var(--halo), 0 0 4px var(--halo), 0 0 6px var(--halo), 0 0 9px var(--halo);
+}
+.scenery-wash,
+.scenery-tooth,
+.scenery-still {
+  position: absolute;
+  inset: 0;
+}
+/* the paper's tooth, where the crayon skipped over it */
+.scenery-tooth {
+  opacity: 0.3;
+}
+.scenery-still,
+.scenery-part {
+  will-change: transform;
+}
+.scenery-part {
+  position: absolute;
+  overflow: visible;
+  transform-origin: 0 0;
+}
+@keyframes scenery-in {
+  from {
+    opacity: 0;
+  }
+}
+
+/* a soft halo behind whoever has the solo, and the pool of light they stand in */
 .spotlight {
-  background: radial-gradient(
-    ellipse 50% 50% at 50% 60%,
-    color-mix(in srgb, var(--color-2) 55%, transparent),
-    transparent 70%
-  );
+  --beam: color-mix(in srgb, var(--color-2) 26%, var(--neutral-1));
+  background:
+    radial-gradient(ellipse 44% 7% at 50% 90%, color-mix(in srgb, var(--neutral-1) 88%, transparent) 25%, transparent),
+    radial-gradient(ellipse 50% 9% at 50% 90%, color-mix(in srgb, var(--beam) 80%, transparent) 40%, transparent),
+    radial-gradient(ellipse 50% 50% at 50% 50%, color-mix(in srgb, var(--beam) 88%, transparent) 30%, color-mix(in srgb, var(--beam) 40%, transparent) 55%, transparent);
   transition: opacity var(--motion-large-duration) var(--motion-easing);
   border-radius: var(--radius-full);
 }
@@ -628,9 +691,13 @@ body {
   .bubble,
   .chord-ink,
   .thinking-dots i,
+  .scenery,
   .key-dialog[open],
   .sheet-dialog[open] {
     animation: none;
+  }
+  .waiting-room > button:hover svg {
+    transform: none;
   }
   /* menus still fade, but don't grow; buttons don't shrink on press */
   .menu-paper {

@@ -3,33 +3,30 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DoodleDefs } from "@/art/DoodleDefs";
 import { troopAudio } from "@/audio/engine";
-import { BandTalk } from "@/components/BandTalk";
 import { BrainsButton, BrainsSheet } from "@/components/BrainsSheet";
 import { ControlPanel } from "@/components/ControlPanel";
 import { DebugPanel } from "@/components/DebugPanel";
 import { KeyDialog } from "@/components/KeyDialog";
-import { Listening } from "@/components/Listening";
+import { NotebookPage, NotebookTabs, pageProps, useNotebook } from "@/components/Notebook";
 import { PlayAlong } from "@/components/PlayAlong";
 import { Stage } from "@/components/Stage";
-import { SavedJams, Takes, Transport } from "@/components/Transport";
-import { RoughBox, Squiggle } from "@/components/ui/rough";
+import { Transport } from "@/components/Transport";
+import { Squiggle } from "@/components/ui/rough";
 import { useScrollMore } from "@/components/ui/scrollMore";
 import { useWakeLock } from "@/components/ui/wakeLock";
-import { SheetMusic, type SheetStats } from "@/sheet/SheetMusic";
+import type { SheetStats } from "@/sheet/SheetMusic";
 import { useDebug } from "@/state/debug";
 import { usePlayAlong } from "@/state/playalong";
 import { useTroop } from "@/state/store";
 
 export function Home() {
   const hydrate = useTroop((s) => s.hydrate);
-  const score = useTroop((s) => s.current);
   const playing = useTroop((s) => s.playing);
-  const playToken = useTroop((s) => s.playToken);
-  const play = useTroop((s) => s.play);
   const debugOpen = useDebug((s) => s.open);
   const setDebugOpen = useDebug((s) => s.setOpen);
   const [sheetStats, setSheetStats] = useState<SheetStats | null>(null);
-  const [showSheet, setShowSheet] = useState(true);
+  const notebook = useNotebook();
+  const { page, wide } = notebook;
   const panelRef = useRef<HTMLDivElement>(null);
   useScrollMore(panelRef);
   useWakeLock(playing);
@@ -64,8 +61,8 @@ export function Home() {
         </div>
       </header>
 
-      {/* Below lg the page is one column, and main's pieces join the grid so the band settings sit
-          right under the stage instead of below the whole chart. */}
+      {/* Below lg the page is one column, and main's pieces join the grid so the band's setup can be
+          the notebook's first page: right under the stage, with the chart one tap away. */}
       <div className="grid gap-l lg:grid-cols-[minmax(0,1fr)_360px]">
         <main className="contents min-w-0 lg:block">
           <div className="order-1 min-w-0 lg:order-none">
@@ -78,51 +75,14 @@ export function Home() {
             </div>
             {debugOpen && <DebugPanel sheetStats={sheetStats} />}
           </div>
-          {/* how the take is built, by the stage on a wide screen; on a phone after the band settings */}
-          <div className="order-3 min-w-0 lg:order-none lg:mt-l">
-            <Listening />
+          <div className="order-2 min-w-0 max-lg:-mb-s lg:order-none lg:mb-xs lg:mt-m">
+            <NotebookTabs {...notebook} />
           </div>
-          <div className="order-3 grid min-w-0 gap-m md:grid-cols-[minmax(0,1fr)_260px] lg:order-none lg:mt-l">
-            <BandTalk />
-            <div className="min-w-0 space-y-m">
-              <Takes />
-              <SavedJams />
-            </div>
+          <div className="order-3 min-w-0 empty:hidden lg:order-none">
+            <NotebookPage page={page} getBeat={getBeat} onStats={setSheetStats} />
           </div>
-          <section className="order-4 min-w-0 lg:order-none lg:mt-l" aria-label="Sheet music">
-            <div className="mb-xs flex items-center gap-xs">
-              <h2 className="type-section">Chart</h2>
-              {score && (
-                <button
-                  type="button"
-                  className="tap min-h-xl min-w-xl rounded-full text-m text-ink-soft transition-colors duration-(--motion-duration) hover:text-ink"
-                  onClick={() => setShowSheet((v) => !v)}
-                  aria-expanded={showSheet}
-                  aria-label={showSheet ? "Hide the chart" : "Show the chart"}
-                  title={showSheet ? "Hide" : "Show"}
-                >
-                  <span aria-hidden className={`inline-block transition-transform duration-(--motion-duration) ease-small ${showSheet ? "rotate-90" : ""}`}>
-                    ▸
-                  </span>
-                </button>
-              )}
-            </div>
-            {showSheet && score && (
-              <RoughBox seed="sheet" rough={{ weight: "m" }} className="sheet-paper p-xs" title="Click a bar to play from there">
-                <SheetMusic
-                  score={score}
-                  getBeat={getBeat}
-                  playing={playing}
-                  playToken={playToken}
-                  onSeekBar={(bar) => void play(bar)}
-                  onStats={setSheetStats}
-                  className="h-[min(70vh,640px)]"
-                />
-              </RoughBox>
-            )}
-          </section>
         </main>
-        <div ref={panelRef} className="scroll-more order-2 min-w-0 lg:sticky lg:top-m lg:order-none lg:max-h-[calc(100vh-2*var(--space-m))] lg:self-start lg:overflow-y-auto">
+        <div ref={panelRef} {...(wide ? {} : pageProps("setup"))} className={`scroll-more order-3 min-w-0 ${page === "setup" ? "" : "max-lg:hidden"} lg:sticky lg:top-m lg:order-none lg:max-h-[calc(100vh-2*var(--space-m))] lg:self-start lg:overflow-y-auto`}>
           <ControlPanel />
         </div>
       </div>

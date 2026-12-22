@@ -4,7 +4,7 @@ import { INSTRUMENTS } from "./instruments";
 import { makeRng } from "./rng";
 import { getStandard } from "./standards";
 import { mod, parseChord, pcOf, romanToChord, transposeChordSymbol, keyPrefersFlats } from "./theory";
-import type { ChordChange, Frame, Member, Role, Section, TroopSettings } from "./types";
+import type { ChordChange, Frame, KeySig, Lift, Member, Role, Section, TroopSettings } from "./types";
 
 // Level 0 of the hierarchy: the locked frame. Length, form, harmony and the
 // lead/solo slots are decided here in code; planners (local or model) only fill
@@ -176,7 +176,27 @@ function assignChorusSolos(start: number, length: number, soloists: string[], fo
   return out;
 }
 
-export function buildFrame(input: TroopSettings, members: Member[]): Frame {
+/** Styles whose last chorus can go up a step, and how often it does (by the take's seed). */
+const LIFTS: Partial<Record<TroopSettings["style"], number>> = { pop: 0.5 };
+/** The keys a lift lands in, spelled the way they're written. */
+const MAJOR_KEYS = ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"];
+const MINOR_KEYS = ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"];
+
+/** The key `semis` above another. */
+export function keyUp(key: KeySig, semis: number): KeySig {
+  return { ...key, tonic: (key.mode === "minor" ? MINOR_KEYS : MAJOR_KEYS)[mod(pcOf(key.tonic) + semis, 12)] };
+}
+
+/** The key a bar is in. */
+export const keyAt = (frame: Pick<Frame, "key" | "lift">, bar: number): KeySig => (frame.lift && bar >= frame.lift.bar ? frame.lift.key : frame.key);
+/** How far a bar is lifted above the home key (semitones). */
+export const liftAt = (frame: Pick<Frame, "lift">, bar: number): number => (frame.lift && bar >= frame.lift.bar ? frame.lift.semis : 0);
+
+/**
+ * `lifts`: the last chorus may change key, by at most this many semitones (the local band's
+ * charts; the models are told one key).
+ */
+export function buildFrame(input: TroopSettings, members: Member[], { lifts = 0 } = {}): Frame {
   const std = getStandard(input.standard);
   // a standard keeps its own mode (Autumn Leaves is minor in any key); only the tonic moves
   const settings = std ? { ...input, key: { ...input.key, mode: std.key.mode } } : input;
@@ -373,6 +393,20 @@ export function buildFrame(input: TroopSettings, members: Member[]): Frame {
     sections.push({ name: "Tag", kind: "tag", start: last.start + last.length, length: tag, featured: [leaderId] });
   }
 
+  // The key change: a pop band can take the last chorus up a step (or a half step). The bar
+  // before it turns to the new key's dominant, and from there the same chords come back higher.
+  let lift: Lift | undefined;
+  const lastChorus = sections.find((s) => s.kind === "out");
+  const lifting = rng.fork("lift");
+  if (lifts > 0 && lastChorus && total >= 12 && lifting.chance(LIFTS[settings.style] ?? 0)) {
+    const semis = Math.min(lifts, lifting.chance(0.7) ? 2 : 1);
+    const key = keyUp(settings.key, semis);
+    const up = (c: ChordChange) => ({ ...c, symbol: transposeChordSymbol(c.symbol, semis, keyPrefersFlats(key)) });
+    for (let b = lastChorus.start; b < chords.length; b++) chords[b] = chords[b].map(up);
+    chords[lastChorus.start - 1] = splitBar(`${chords[lastChorus.start - 1][0].symbol} ${romanToChord("V7", { ...key, mode: "major" })}`, beats);
+    lift = { bar: lastChorus.start + intro, semis, key };
+  }
+
   // The intro: the rhythm section plays the tune's last bars, turned around into the top,
   // before the head comes in.
   if (intro) {
@@ -427,6 +461,7 @@ export function buildFrame(input: TroopSettings, members: Member[]): Frame {
     chords,
     leaderId,
     slots,
+    ...(lift ? { lift } : {}),
   };
 }
 

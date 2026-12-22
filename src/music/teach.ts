@@ -255,8 +255,11 @@ function sectionWhat(score: Score, s: Section, name: (id: string) => string): st
       const horns = f.slice(0, -1).map(name);
       return `${horns.join(" and ")} and ${drums ? name(drums) : "the drums"} take turns, ${turnLength(s.turn)} each: call and response.`;
     }
-    case "out":
-      return "The tune comes back, to take it home.";
+    case "out": {
+      const up = score.frame.lift;
+      if (up?.bar !== s.start) return "The tune comes back, to take it home.";
+      return `The tune comes back a ${up.semis === 1 ? "half step" : "whole step"} higher, in ${up.key.tonic} ${up.key.mode}, for a lift.`;
+    }
     case "tag":
       return "The last few bars again, and again, before the final chord.";
     case "vamp":
@@ -539,6 +542,7 @@ export function jamGuide(score: Score): SectionGuide[] {
       }
       return { id: m.id, name: m.name, steps };
     });
+    if (score.frame.lift?.bar === section.start) moves.unshift("key change");
     // a layered intro: a rhythm player who waits, then comes in
     const rhythm = (id: string) => INSTRUMENTS[score.members.find((m) => m.id === id)?.instrument ?? "piano"].fn !== "melodic";
     if (section.kind === "intro" && players.some((p) => rhythm(p.id) && p.steps.length > 1 && p.steps[0].id === "rest")) moves.unshift("layered intro");

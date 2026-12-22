@@ -166,8 +166,9 @@ export interface Harmony {
 
 const cache = new Map<string, Harmony>();
 
-export function buildHarmony(chords: ChordChange[][], beats: number, key: KeySig, style: StyleId): Harmony {
-  const sig = `${key.tonic}${key.mode}|${style}|${beats}|${chords.map((b) => b.map((c) => `${c.beat}:${c.symbol}`).join(",")).join("|")}`;
+/** `lift`: the bar a key change comes in, and the key from there on. */
+export function buildHarmony(chords: ChordChange[][], beats: number, key: KeySig, style: StyleId, lift?: { bar: number; key: KeySig }): Harmony {
+  const sig = `${key.tonic}${key.mode}${lift ? `>${lift.bar}${lift.key.tonic}` : ""}|${style}|${beats}|${chords.map((b) => b.map((c) => `${c.beat}:${c.symbol}`).join(",")).join("|")}`;
   const hit = cache.get(sig);
   if (hit) return hit;
   const flat: { start: number; chord: Chord }[] = [];
@@ -177,7 +178,7 @@ export function buildHarmony(chords: ChordChange[][], beats: number, key: KeySig
   const total = chords.length * beats;
   const spans = flat.map((x, i) => {
     const next = flat[i + 1]?.chord ?? null;
-    return harmFor(x.chord, next, key, style, x.start, flat[i + 1]?.start ?? total);
+    return harmFor(x.chord, next, lift && x.start >= lift.bar * beats ? lift.key : key, style, x.start, flat[i + 1]?.start ?? total);
   });
   const byBar: number[] = [];
   let j = 0;

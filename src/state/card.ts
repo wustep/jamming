@@ -7,7 +7,7 @@ import { takeTitle } from "@/music/local";
 import { getPreset } from "@/music/presets";
 import { getStandard } from "@/music/standards";
 import { STYLES } from "@/music/styles";
-import type { AnimalId, InstrumentId } from "@/music/types";
+import type { AnimalId, InstrumentId, StyleId } from "@/music/types";
 import { decodeShare, type SharedTake } from "./share";
 
 export interface CardPlayer {
@@ -25,6 +25,8 @@ export interface ShareCard {
   /** The take's title, as the app shows it: "Bossa Nova · Blue in Green". */
   title: string;
   style: string;
+  /** The same, as its id: the card is drawn on that style's stage. */
+  styleId: StyleId;
   /** The tune, when it's a standard. */
   tune: string | null;
   /** The title for a link preview: "Bossa Nova, like Jobim". */
@@ -65,6 +67,7 @@ export function shareCard(shared: SharedTake): ShareCard {
     title,
     headline: preset ? `${title}, like ${preset.name}` : title,
     style: STYLES[s.style].name,
+    styleId: s.style,
     tune,
     homage,
     facts,

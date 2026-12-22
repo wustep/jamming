@@ -94,7 +94,7 @@ function signature(score: Score) {
     })
     .join("|");
   const chords = (score.plan ?? []).map((b) => b.chords.map((c) => c.symbol).join(",")).join(";");
-  return `${score.id}#${score.frame?.bars}#${score.frame?.meter?.beats}#${score.settings?.key?.tonic}${score.settings?.key?.mode}#${parts}#${chords.length}:${hash(chords)}`;
+  return `${score.id}#${score.frame?.bars}#${score.frame?.meter?.beats}#${score.settings?.key?.tonic}${score.settings?.key?.mode}${score.frame?.lift ? `>${score.frame.lift.key.tonic}` : ""}#${parts}#${chords.length}:${hash(chords)}`;
 }
 
 function hash(s: string) {
@@ -137,7 +137,7 @@ export function SheetMusic({ score, getBeat, playing, playToken, onSeekBar, onSt
     if (!measure) return { rowStart: base.rowStart, width: Math.max(avail, MIN_ROW_WIDTH), zoom: Math.min(1, avail / MIN_ROW_WIDTH) };
     const narrow = avail < NARROW_ROW;
     const pack = avail / (narrow ? MIN_ZOOM.narrow : MIN_ZOOM.wide);
-    const starts = breakSystems(measure, pack, narrow ? 2 : BARS_PER_ROW);
+    const starts = breakSystems(measure, pack, narrow ? 2 : BARS_PER_ROW, base.lift?.bar);
     const need = Math.max(...starts.map((b, r) => systemWidth(measure, b, starts[r + 1] ?? measure.minW.length)));
     const w = Math.max(avail, Math.ceil(need));
     return { rowStart: starts, width: w, zoom: avail / w };

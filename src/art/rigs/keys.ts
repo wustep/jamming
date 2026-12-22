@@ -29,7 +29,8 @@ export function playKeys(c: RigCtx, f: Frame, keyX: (pitch: number) => number, h
   // left hand's: a left-hand voicing that reaches middle C doesn't hold the right hand down there
   const split = hands.find((h) => h.key === "R")?.lo ?? Infinity;
   const handPitch = (n: { pitch: number; age: number }) => {
-    const low = s.active.reduce((lo, m) => (Math.abs(m.age - n.age) < 0.02 ? Math.min(lo, m.pitch) : lo), n.pitch);
+    // (as it was struck: a chord's low notes letting go first don't hand its top to the other paw)
+    const low = [...s.active, ...s.recent].reduce((lo, m) => (Math.abs(m.age - n.age) < 0.02 ? Math.min(lo, m.pitch) : lo), n.pitch);
     // and the top of a low chord too wide for the left hand (a final chord's bass note and its
     // voicing a twelfth above) is the right hand's
     if (n.pitch < split) return n.pitch - low > 16 ? split : n.pitch;

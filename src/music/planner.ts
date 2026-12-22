@@ -1,9 +1,9 @@
 import { ENDINGS } from "./ending";
-import { sectionAt } from "./form";
+import { keyAt, liftAt, sectionAt } from "./form";
 import { ANIMALS, INSTRUMENTS, SOLO_OPENERS } from "./instruments";
 import type { Rng } from "./rng";
 import { getStandard } from "./standards";
-import { mod, parseChord, pcOf } from "./theory";
+import { keyPrefersFlats, mod, parseChord, pcOf, transposeChordSymbol } from "./theory";
 import { CELLO_TEXTURE, STYLES, type StyleDef } from "./styles";
 import type { BarPlan, Dynamic, Frame, Member, Motif, Role, Section, StyleId, Texture } from "./types";
 
@@ -154,7 +154,10 @@ export function melodySource(frame: Frame, bar: number): number | null {
   for (let b = 0; b < bar; b++) {
     const there = tunePlace(frame, b);
     if (!there || there.letter !== here.letter || there.offset !== here.offset) continue;
-    if (!sameChords(frame.chords[b], frame.chords[bar])) continue;
+    // (the last chorus after a key change is the same changes, higher)
+    const up = liftAt(frame, bar) - liftAt(frame, b);
+    const then = up ? frame.chords[b].map((c) => ({ ...c, symbol: transposeChordSymbol(c.symbol, up, keyPrefersFlats(keyAt(frame, bar))) })) : frame.chords[b];
+    if (!sameChords(then, frame.chords[bar])) continue;
     if (frame.slots[b]?.[frame.leaderId] !== "lead") continue;
     return b;
   }

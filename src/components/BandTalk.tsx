@@ -13,10 +13,11 @@ export function BandTalk() {
   const members = current?.members ?? [];
   const listRef = useRef<HTMLOListElement>(null);
 
+  // while they're talking, the latest is in view; a finished take is read from the top
   useEffect(() => {
     const el = listRef.current;
-    if (el) el.scrollTop = el.scrollHeight;
-  }, [msgs.length]);
+    if (el && running) el.scrollTop = el.scrollHeight;
+  }, [msgs.length, running]);
 
   // nothing said yet: the panel waits for a take with talk in it (the intro note says how)
   if (!msgs.length && !running) return null;
@@ -37,13 +38,12 @@ export function BandTalk() {
   const nameOf = (id: string) => (id === "director" ? "Director" : id === "critic" ? "Judge" : (members.find((m) => m.id === id)?.name ?? id));
   return (
     <div>
-      <h2 className="type-section mb-xs">Band talk</h2>
       {!msgs.length && (
         <p className="text-m text-ink-soft">
           the band is huddling<span className="thinking-dots" aria-hidden><i>.</i><i>.</i><i>.</i></span>
         </p>
       )}
-      <ol ref={listRef} className="max-h-72 space-y-xs overflow-y-auto pr-xxs">
+      <ol ref={listRef} className="max-h-[min(70vh,640px)] space-y-xs overflow-y-auto pr-xxs">
         {msgs.map((c, i) => {
           const m = members.find((x) => x.id === c.from);
           const to = c.to && c.to !== "band" ? nameOf(c.to) : null;

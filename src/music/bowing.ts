@@ -1,8 +1,8 @@
 import { hashString } from "./rng";
 import type { InstrumentId, NoteEvent, Role, StyleId } from "./types";
 
-// How a violinist plays a line: which notes share one bow (a slur), which way each stroke
-// goes, where a phrase breathes, and how it swells. realize() writes it into the violin's part
+// How a violinist plays a line (the horns' way is breath.ts, on the same pieces): which notes
+// share one bow (a slur), which way each stroke goes, where a phrase breathes, and how it swells. realize() writes it into the violin's part
 // (the notes join up, a slurred note is marked, the dynamics follow the phrase); the audio
 // engine reads it back (no new attack inside a slur, a swell on a long note, vibrato that comes
 // in once a note has spoken) and so does the stage (the bow changes direction once a stroke,
@@ -66,7 +66,7 @@ function groupOf(style: StyleId): number | "swing" {
 }
 
 /** Can note `n` be slurred onto the stroke `prev` is in (which has lasted `beats` and has `count` notes)? */
-function slurs(prev: NoteEvent, n: NoteEvent, stroke: { beats: number; count: number }, o: BowOpts): boolean {
+export function slurs(prev: NoteEvent, n: NoteEvent, stroke: { beats: number; count: number }, o: BowOpts, group: number | "swing" = groupOf(o.style)): boolean {
   const spb = 60 / Math.max(30, o.tempo);
   if (!touches(prev, n)) return false;
   if (prev.art === "pizz" || n.art === "pizz" || prev.art === "staccato" || n.art === "staccato" || n.art === "accent") return false;
@@ -74,19 +74,48 @@ function slurs(prev: NoteEvent, n: NoteEvent, stroke: { beats: number; count: nu
   if (n.pitch === prev.pitch || Math.abs(n.pitch - prev.pitch) > 9) return false;
   if (n.dur >= LONG - EPS || prev.dur >= LONG - EPS || n.dur * spb > 1.1) return false;
   if (stroke.count >= STROKE_NOTES || (stroke.beats + n.dur) * spb > STROKE_SEC) return false;
-  const g = groupOf(o.style);
-  if (g === "swing") {
+  if (group === "swing") {
     // jazz bowing: the offbeat eighth starts a bow and slurs into the beat after it
     if (n.dur <= 0.5 + EPS && Math.abs(frac(n.start) - 0.5) < EPS) return false;
     return stroke.count < 2 || frac(n.start) > EPS;
   }
   // baroque sixteenths: four to a bow, or two and two, beat by beat
-  let group = g;
-  if (g === 1 && n.dur <= 0.25 + EPS && hashString(`${o.seed ?? 0}:${Math.floor(n.start + EPS)}`) % 5 < 2) group = 0.5;
-  const onGroup = Math.abs(n.start / group - Math.round(n.start / group)) < EPS;
+  const span = group === 1 && n.dur <= 0.25 + EPS && hashString(`${o.seed ?? 0}:${Math.floor(n.start + EPS)}`) % 5 < 2 ? 0.5 : group;
+  const onSpan = Math.abs(n.start / span - Math.round(n.start / span)) < EPS;
   // a beat (or half beat) to a bow: the bow changes on it; a longer, singing slur changes on the
   // half bar once it has had a beat
-  return group <= 1 ? !onGroup : !(onGroup && stroke.beats >= 1 - EPS);
+  return span <= 1 ? !onSpan : !(onSpan && stroke.beats >= 1 - EPS);
+}
+
+/** A line moves from note to note: sorted, one note at a time, the gaps it was written with closed. */
+export function joinNotes(notes: readonly NoteEvent[]): NoteEvent[] {
+  const out = notes
+    .filter((n) => n.dur > 0)
+    .map((n) => {
+      const c = { ...n };
+      delete c.slur;
+      return c;
+    })
+    .sort((a, b) => a.start - b.start || b.pitch - a.pitch);
+  for (let i = 0; i + 1 < out.length; i++) {
+    const n = out[i];
+    const gap = out[i + 1].start - (n.start + n.dur);
+    if (gap < -EPS) n.dur = Math.max(0.05, out[i + 1].start - n.start);
+    else if (gap > EPS && gap <= joinGap(n.dur) + EPS && n.art !== "staccato" && n.art !== "pizz") n.dur = out[i + 1].start - n.start;
+  }
+  return out;
+}
+
+/** Mark the notes that are slurred onto the one before them, a stroke (or a breath's slur) at a time. */
+export function markSlurs(out: NoteEvent[], o: BowOpts, group?: number | "swing"): void {
+  let stroke = { beats: 0, count: 0 };
+  for (let i = 0; i < out.length; i++) {
+    const n = out[i];
+    if (i > 0 && slurs(out[i - 1], n, stroke, o, group)) {
+      n.slur = true;
+      stroke = { beats: stroke.beats + n.dur, count: stroke.count + 1 };
+    } else stroke = { beats: n.dur, count: 1 };
+  }
 }
 
 /**
@@ -96,22 +125,8 @@ function slurs(prev: NoteEvent, n: NoteEvent, stroke: { beats: number; count: nu
  * swelling toward its high point and easing off at the end. Pitches and onsets never move.
  */
 export function bowLine(notes: readonly NoteEvent[], o: BowOpts): NoteEvent[] {
-  const out = notes
-    .filter((n) => n.dur > 0)
-    .map((n) => {
-      const c = { ...n };
-      delete c.slur;
-      return c;
-    })
-    .sort((a, b) => a.start - b.start || b.pitch - a.pitch);
-
-  // 1. a line moves from note to note: close the gaps it was written with
-  for (let i = 0; i + 1 < out.length; i++) {
-    const n = out[i];
-    const gap = out[i + 1].start - (n.start + n.dur);
-    if (gap < -EPS) n.dur = Math.max(0.05, out[i + 1].start - n.start);
-    else if (gap > EPS && gap <= joinGap(n.dur) + EPS && n.art !== "staccato" && n.art !== "pizz") n.dur = out[i + 1].start - n.start;
-  }
+  // 1. a line moves from note to note
+  const out = joinNotes(notes);
 
   // 2. behind the band, a held tone that the next chord keeps is tied over, not bowed again
   for (let i = 0; i + 1 < out.length; i++) {
@@ -130,14 +145,7 @@ export function bowLine(notes: readonly NoteEvent[], o: BowOpts): NoteEvent[] {
   }
 
   // 3. slurs
-  let stroke = { beats: 0, count: 0 };
-  for (let i = 0; i < out.length; i++) {
-    const n = out[i];
-    if (i > 0 && slurs(out[i - 1], n, stroke, o)) {
-      n.slur = true;
-      stroke = { beats: stroke.beats + n.dur, count: stroke.count + 1 };
-    } else stroke = { beats: n.dur, count: 1 };
-  }
+  markSlurs(out, o);
 
   // 4. dynamics: a phrase swells toward its high point and eases off as it ends
   shapeDynamics(out, o);
@@ -176,7 +184,20 @@ export function swellsOf(notes: readonly NoteEvent[], beats: number): [number, n
 /** Loud notes ease toward the top instead of clipping at it (realize's softCeiling). */
 const ceiling = (v: number) => (v <= 0.8 ? v : 0.8 + 0.2 * Math.tanh((v - 0.8) / 0.2));
 
-function shapeDynamics(notes: NoteEvent[], o: BowOpts) {
+/** How a phrase's dynamics are drawn: its level at the ends, how much it swells, and what's kept of the beat's own accents. */
+export interface PhraseShape {
+  ends: number;
+  swell: number;
+  /** 0 = the line's accents are smoothed away; 1 = kept as written. */
+  keep: number;
+  /** A slurred note against one with an attack of its own. */
+  slurred: number;
+  /** An accent keeps at least the level it was written at, wherever it falls in the swell. */
+  accents: boolean;
+}
+const BOWED: PhraseShape = { ends: 0.84, swell: 0.26, keep: 0, slurred: 0.97, accents: true };
+
+export function shapeDynamics(notes: NoteEvent[], o: BowOpts, p: PhraseShape = BOWED) {
   const orig = notes.map((n) => n.vel);
   for (const [a, b] of swellsOf(notes, o.beats)) {
     if (b - a < 1) continue;
@@ -187,7 +208,7 @@ function shapeDynamics(notes: NoteEvent[], o: BowOpts) {
     let peak = a;
     for (let i = a; i <= b; i++) if (notes[i].pitch > notes[peak].pitch || (notes[i].pitch === notes[peak].pitch && notes[i].dur >= notes[peak].dur)) peak = i;
     const xp = (notes[peak].start + notes[peak].dur * 0.3 - t0) / span;
-    const shape = (i: number) => 0.84 + 0.26 * phraseArc((notes[i].start + notes[i].dur * 0.3 - t0) / span, xp);
+    const shape = (i: number) => p.ends + p.swell * phraseArc((notes[i].start + notes[i].dur * 0.3 - t0) / span, xp);
     // keep the phrase as loud as it was written on the whole (by time), only shaped
     let w = 0;
     let m = 0;
@@ -207,10 +228,10 @@ function shapeDynamics(notes: NoteEvent[], o: BowOpts) {
         s += orig[j];
         k++;
       }
-      const base = k ? s / k : orig[i];
+      const base = (k ? s / k : orig[i]) * (1 - p.keep) + orig[i] * p.keep;
       const wobble = 1 + (((hashString(`${o.seed ?? 0}:${n.start.toFixed(3)}:${n.pitch}`) % 1000) / 1000) * 2 - 1) * 0.015;
-      let v = base * shape(i) * norm * wobble * (n.slur ? 0.97 : 1);
-      if (n.art === "accent") v = Math.max(v, orig[i]);
+      let v = base * shape(i) * norm * wobble * (n.slur ? p.slurred : 1);
+      if (p.accents && n.art === "accent") v = Math.max(v, orig[i]);
       n.vel = Math.max(0.05, Math.min(1, ceiling(v)));
     }
   }

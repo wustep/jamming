@@ -62,7 +62,11 @@ export interface BarCtx {
   chords: { beat: number; chord: Chord }[];
   next: Chord;
   prev: Chord;
+  /** The key this bar is in, and the chart's own (they differ after a key change). */
   key: KeySig;
+  home: KeySig;
+  /** How far a bar is lifted above the chart's key (semitones). */
+  liftOf(bar: number): number;
   /** The standard being played, if any (its written melody is the tune). */
   standard: string | null;
   keyPcs: number[];

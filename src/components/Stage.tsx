@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimalSprite, IDLE_STATE, isPhrasing, type SpriteHandle } from "@/art/AnimalSprite";
+import { SHADE } from "@/art/scenes";
 import { troopAudio } from "@/audio/engine";
 import { ANIMAL_LIST, ANIMALS, INSTRUMENTS } from "@/music/instruments";
 import { echoerFor, type Block } from "@/music/live";
@@ -11,8 +12,8 @@ import { liveCore, usePlayAlong } from "@/state/playalong";
 import { useDebug } from "@/state/debug";
 import { canThink, useTroop } from "@/state/store";
 import { FormMap } from "./FormMap";
-import { Bunting } from "./stage/Bunting";
 import { FrameComputer } from "./stage/frames";
+import { Scenery, type SceneryHandle } from "./stage/Scenery";
 import { RoughBox } from "./ui/rough";
 
 function useWidth<T extends HTMLElement>() {
@@ -27,6 +28,9 @@ function useWidth<T extends HTMLElement>() {
   }, []);
   return [ref, w] as const;
 }
+
+/** The top of a player's head, as a share of their width, up from their feet. */
+const HEAD_TOP = 0.92;
 
 /** Your place on stage while you play along. */
 const YOU = "you";
@@ -152,6 +156,7 @@ function SharedNote() {
 export function Stage() {
   const score = useTroop((s) => s.current);
   const members = useTroop((s) => s.members);
+  const style = useTroop((s) => s.settings.style);
   const playing = useTroop((s) => s.playing);
   const chat = useTroop((s) => s.chat);
   const genRunning = useTroop((s) => s.gen.running);
@@ -165,6 +170,8 @@ export function Stage() {
   const counterRef = useRef<HTMLSpanElement>(null);
   const chordRef = useRef<HTMLDivElement>(null);
   const nextChordRef = useRef<HTMLSpanElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
+  const scenery = useRef<SceneryHandle>(null);
   const [bar, setBar] = useState(-1);
   // where in the bar a name tag last changed: a drummer's fill is named from the beat it starts
   const [barBeat, setBarBeat] = useState(0);
@@ -226,6 +233,7 @@ export function Stage() {
         turn = liveCore().turnAt(b);
         if (turn?.kind === "answer") echoer = echoerFor(score, turn.start);
       } else turn = null;
+      let energy = 0;
       for (const m of band) {
         const h = sprites.current.get(m.id);
         if (!h) continue;
@@ -240,10 +248,12 @@ export function Stage() {
         // your turn has the spotlight; in the answer, it's on whoever answers you
         if (turn && m.id !== YOU) st = { ...st, featured: turn.kind === "answer" && m.id === echoer };
         h.update(st);
+        if (st.role !== "rest") energy = Math.max(energy, st.energy);
         const spot = spots.current.get(m.id);
         // the spotlight stays on the soloist, softer while they breathe between phrases
         if (spot) spot.style.opacity = st.featured && Number.isFinite(beat) && beat >= 0 ? (isPhrasing(st) ? "1" : "0.45") : "0";
       }
+      scenery.current?.update(beat, score?.frame.meter.beats ?? 4, energy);
       if (score && Number.isFinite(beat)) {
         const beats = score.frame.meter.beats;
         const b = beat < 0 ? -1 : Math.min(score.frame.bars - 1, Math.floor(beat / beats));
@@ -330,8 +340,8 @@ export function Stage() {
   return (
     <RoughBox seed="stage" rough={{ weight: "l" }} className="stage-paper w-full p-s">
       <div ref={wrapRef} className="relative">
-        <Bunting />
-        <div className="flex min-h-7 items-baseline justify-between gap-s px-xs pt-9 font-brand font-heavy text-ink-soft">
+        <Scenery ref={scenery} style={score?.frame.style ?? style} rowRef={rowRef} players={n} per={Math.min(n, perRow)} />
+        <div className="on-scenery relative flex min-h-7 items-baseline justify-between gap-s px-xs pt-9 font-brand font-heavy text-ink-soft">
           <div className="flex min-w-0 items-baseline gap-xxs text-l" aria-live="off">
             {/* Caveat's d leans past its box: room for it inside the clip, given back outside */}
             <span ref={labelRef} className="-mr-xxs truncate pr-xxs" />
@@ -353,8 +363,9 @@ export function Stage() {
         )}
 
         <div
-          className="band-row relative flex flex-wrap items-end justify-center gap-x-xs gap-y-l pt-10"
-          style={{ "--per": n, "--per-narrow": perRowNarrow } as React.CSSProperties}
+          ref={rowRef}
+          className="band-row relative flex flex-wrap items-start justify-center gap-x-xs gap-y-l pt-10"
+          style={{ "--per": n, "--per-narrow": perRowNarrow, "--stage-shade": SHADE[score?.frame.style ?? style] } as React.CSSProperties}
         >
           {band.map((m, i) => {
             const inst = INSTRUMENTS[m.instrument];
@@ -371,36 +382,40 @@ export function Stage() {
             const isIdea = !!doing && doing.id === idea?.technique.id;
             return (
               <div key={`${m.id}:${m.instrument}`} className="band-slot relative flex flex-col items-center">
-                <div
-                  ref={(el) => {
-                    spots.current.set(m.id, el);
-                  }}
-                  className="spotlight pointer-events-none absolute bottom-6 left-1/2 -translate-x-1/2"
-                  style={{ width: spriteW * 1.15, height: spriteW * 1.3, opacity: 0 }}
-                />
-                {(bubble || isThinking) && (
+                <div className="relative w-full">
+                  {/* the light falls behind them, and pools on the floor at their feet */}
                   <div
-                    // a new line is a new bubble: it pops in rather than swapping its words in place
-                    key={bubble ? `say:${bubble}` : "thinking"}
-                    className={`bubble absolute z-10 ${fit.right ? "bubble-right right-xs" : "left-xs"} w-max px-s py-xs text-m`}
-                    style={{ bottom: spriteW * 1.04, maxWidth: fit.maxWidth }}
-                  >
-                    {bubble ? bubble : <span className="thinking-dots" aria-label={`${m.name} is thinking`}><i>.</i><i>.</i><i>.</i></span>}
-                  </div>
-                )}
-                <div className={`transition-opacity duration-(--motion-large-duration) ease-small ${isMuted ? "opacity-40 grayscale-[0.6]" : ""}`}>
-                  <AnimalSprite
-                    ref={(h) => {
-                      sprites.current.set(m.id, h);
+                    ref={(el) => {
+                      spots.current.set(m.id, el);
                     }}
-                    animal={m.animal}
-                    instrument={m.instrument}
-                    size={spriteW}
-                    className="block h-auto w-full"
+                    className="spotlight pointer-events-none absolute bottom-0 left-1/2 -translate-x-1/2"
+                    style={{ width: spriteW * 1.2, height: spriteW * 1.2, opacity: 0 }}
                   />
+                  <div className={`relative transition-opacity duration-(--motion-large-duration) ease-small ${isMuted ? "opacity-40 grayscale-[0.6]" : ""}`}>
+                    <AnimalSprite
+                      ref={(h) => {
+                        sprites.current.set(m.id, h);
+                      }}
+                      animal={m.animal}
+                      instrument={m.instrument}
+                      size={spriteW}
+                      className="block h-auto w-full"
+                    />
+                  </div>
+                  {(bubble || isThinking) && (
+                    <div
+                      // a new line is a new bubble: it pops in rather than swapping its words in place
+                      key={bubble ? `say:${bubble}` : "thinking"}
+                      className={`bubble absolute z-10 ${fit.right ? "bubble-right right-xs" : "left-xs"} w-max px-s py-xs text-m`}
+                      // it sits on top of their head, never over their face
+                      style={{ bottom: spriteW * HEAD_TOP, maxWidth: fit.maxWidth }}
+                    >
+                      {bubble ? bubble : <span className="thinking-dots" aria-label={`${m.name} is thinking`}><i>.</i><i>.</i><i>.</i></span>}
+                    </div>
+                  )}
                 </div>
                 {m.id === YOU ? (
-                  <div className="-mt-xxs px-xs text-center">
+                  <div className="on-scenery -mt-xxs px-xs text-center">
                     <div className="type-label" style={{ color: ANIMALS[m.animal].ink }}>
                       You
                     </div>
@@ -412,7 +427,7 @@ export function Stage() {
                     onClick={() => toggleMute(m.id)}
                     aria-pressed={isMuted}
                     title={isMuted ? `Bring ${m.name} back in` : `Mute ${m.name}`}
-                    className="pick group -mt-xxs px-xs text-center"
+                    className="on-scenery pick group -mt-xxs px-xs text-center"
                   >
                     <div className={`type-label ${isMuted ? "line-through decoration-2" : ""}`} style={{ color: ANIMALS[m.animal].ink }}>
                       {m.name}

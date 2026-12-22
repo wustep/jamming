@@ -22,20 +22,49 @@ function styleText(style: Record<string, unknown>): string {
     .join(";");
 }
 
-export function svgString(node: ReactNode): string {
+/** What code that drives a drawing through its refs has set on one element. */
+interface Posed {
+  attrs: Record<string, string>;
+  style: Record<string, string>;
+}
+
+/** The elements of a drawing that something holds a ref to, by that ref. */
+export type Handles = Map<unknown, Posed>;
+
+/**
+ * Hand every ref in a drawing something to hold, as mounting it would: enough of an element for
+ * attributes and styles to be set on. Pose the drawing, then pass the handles to svgString.
+ */
+export function mountRefs(node: ReactNode, into: Handles = new Map()): Handles {
+  if (Array.isArray(node)) for (const n of node) mountRefs(n, into);
+  if (!isValidElement(node)) return into;
+  const props = node.props as Record<string, unknown> & { children?: ReactNode };
+  if (typeof node.type === "function") return mountRefs((node.type as (p: unknown) => ReactNode)(props), into);
+  if (typeof props.ref === "function") {
+    const posed: Posed = { attrs: {}, style: {} };
+    into.set(props.ref, posed);
+    (props.ref as (el: unknown) => void)({ style: posed.style, setAttribute: (name: string, value: string) => void (posed.attrs[name] = value) });
+  }
+  return mountRefs(props.children, into);
+}
+
+export function svgString(node: ReactNode, handles?: Handles): string {
   if (node === null || node === undefined || typeof node === "boolean") return "";
   if (typeof node === "string" || typeof node === "number" || typeof node === "bigint") return escape(String(node));
-  if (Array.isArray(node)) return node.map(svgString).join("");
+  if (Array.isArray(node)) return node.map((n) => svgString(n, handles)).join("");
   if (!isValidElement(node)) return "";
   const props = node.props as Record<string, unknown> & { children?: ReactNode };
-  if (node.type === Fragment) return svgString(props.children);
-  if (typeof node.type === "function") return svgString((node.type as (p: unknown) => ReactNode)(props));
+  if (node.type === Fragment) return svgString(props.children, handles);
+  if (typeof node.type === "function") return svgString((node.type as (p: unknown) => ReactNode)(props), handles);
   if (typeof node.type !== "string") return "";
   let attrs = node.type === "svg" ? ' xmlns="http://www.w3.org/2000/svg"' : "";
-  for (const [k, v] of Object.entries(props)) {
+  const posed = props.ref ? handles?.get(props.ref) : undefined;
+  const all = posed ? { ...props, ...posed.attrs, style: { ...(props.style as object | undefined), ...posed.style } } : props;
+  for (const [k, v] of Object.entries(all)) {
     if (k === "children" || k === "key" || k === "ref" || v === undefined || v === null || v === false || typeof v === "function") continue;
     const value = k === "style" && typeof v === "object" ? styleText(v as Record<string, unknown>) : String(v);
+    if (value === "" && k === "style") continue;
     attrs += ` ${attrName(k)}="${escape(value)}"`;
   }
-  return `<${node.type}${attrs}>${svgString(props.children)}</${node.type}>`;
+  return `<${node.type}${attrs}>${svgString(props.children, handles)}</${node.type}>`;
 }

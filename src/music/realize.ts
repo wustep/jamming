@@ -1,4 +1,5 @@
 import { bowLine, bowsLines } from "./bowing";
+import { blowsLines, breathLine } from "./breath";
 import { feelOf, playLine } from "./playing";
 import { colorLine } from "./patterns/signatures";
 import { DYNAMIC_ENERGY, newMemory, type BarCtx, type PlayerMemory } from "./context";
@@ -7,7 +8,8 @@ import { WASH_CREST } from "./patterns/comp";
 import { tremolo, trill } from "./patterns/lines";
 import { styleDynamic } from "./ending";
 import { ensemble } from "./ensemble";
-import { sectionAt } from "./form";
+import { keyAt, liftAt, sectionAt } from "./form";
+import { transposeMotif } from "./motif";
 import { buildHarmony, type Harmony } from "./harmony";
 import { DRUM, INSTRUMENTS } from "./instruments";
 import { makeRng } from "./rng";
@@ -60,7 +62,7 @@ export function isFeaturedRole(r: Role | undefined) {
 /** The chart's harmony in context, from the plan's chords (falling back to the frame's). */
 export function harmonyOf(frame: Frame, plan: BarPlan[]): Harmony {
   const chords = Array.from({ length: frame.bars }, (_, i) => plan[i]?.chords ?? frame.chords[i]);
-  return buildHarmony(chords, frame.meter.beats, frame.key, frame.style);
+  return buildHarmony(chords, frame.meter.beats, frame.key, frame.style, frame.lift);
 }
 
 const directiveName = (d: string | undefined) => (d && d.startsWith("@") ? d.slice(1).split(/\s+/)[0].toLowerCase() : "");
@@ -164,9 +166,11 @@ export function makeBarCtx(
     chords,
     next: parseChord(nextBar[0].symbol),
     prev: parseChord(prevBar[prevBar.length - 1].symbol),
-    key: frame.key,
+    key: keyAt(frame, bar),
+    home: frame.key,
+    liftOf: (b: number) => liftAt(frame, b),
     standard: frame.standard,
-    keyPcs: keyScale(frame.key),
+    keyPcs: keyScale(keyAt(frame, bar)),
     style,
     feel: feelOf({ style: frame.style, feel: frame.feel }),
     section,
@@ -184,7 +188,7 @@ export function makeBarCtx(
     inst: INSTRUMENTS[member.instrument],
     rng: makeRng(seed).fork(`${member.id}:${bar}`),
     mem,
-    motif,
+    motif: liftAt(frame, bar) ? transposeMotif(motif, liftAt(frame, bar), keyAt(frame, bar)) : motif,
     featured,
     featuredPrev,
     hasBass: someoneOnBass,
@@ -434,11 +438,13 @@ export function realize(o: RealizeOptions): RealizeResult {
       }
     }
   }
-  // a violinist plays the line through: joined up, slurred under the bow, swelling with the phrase
+  // a violinist plays the line through: joined up, slurred under the bow, swelling with the
+  // phrase; a horn player does it on the breath, tonguing what isn't slurred
   for (const m of members) {
-    if (!bowsLines(m.instrument)) continue;
+    const play = bowsLines(m.instrument) ? bowLine : blowsLines(m.instrument) ? breathLine : null;
+    if (!play) continue;
     const roleAt = (beat: number) => plan[Math.floor(beat / beats + 1e-9)]?.roles[m.id];
-    parts[m.id] = bowLine(parts[m.id], { beats, tempo: frame.tempo, style: frame.style, roleAt, seed: o.seed });
+    parts[m.id] = play(parts[m.id], { beats, tempo: frame.tempo, style: frame.style, roleAt, seed: o.seed });
   }
   return { parts, issues, ms: performance.now() - t0, featuredByBar };
 }

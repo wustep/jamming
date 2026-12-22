@@ -12,8 +12,11 @@ import {
   type Storage,
 } from "smplr";
 import type { InstrumentId, NoteEvent } from "@/music/types";
+import { VIBRATO_HZ } from "@/music/bowing";
 import { DRUM, INSTRUMENTS, isCymbal } from "@/music/instruments";
-import { BowedVoice, loadBowedSamples, setBowed } from "./bowed";
+import { hornHz, planBreath, type HornId } from "./blown";
+import { planBow, planCello } from "./bowed";
+import { LineVoice, loadLineSamples, setLine, type LineOptions } from "./line";
 import { CountingStorage } from "./storage";
 
 // One open sampled instrument per animal. Each instrument has a fallback chain; the first
@@ -264,28 +267,42 @@ function soundfont(name: string, kit: SoundfontKit): PackSpec {
   };
 }
 
-/** smplr's soundfont make-up gain (its `extraGain`): the bowed voice matches it, so levels don't move. */
+/** smplr's soundfont make-up gain (its `extraGain`): the line voice matches it, so levels don't move. */
 export const SOUNDFONT_GAIN = 5;
 
+const horn = (id: HornId): LineOptions => ({ plan: planBreath(id), vibratoHz: hornHz(id) });
+
+/** The instruments that sing a line, and how each plays a note. */
+const LINES: Partial<Record<InstrumentId, LineOptions>> = {
+  violin: { plan: planBow, vibratoHz: VIBRATO_HZ },
+  // slower, as a longer string is, and room for its double stops
+  cello: { plan: planCello, vibratoHz: 5, voices: 6 },
+  trumpet: horn("trumpet"),
+  sax: horn("sax"),
+  trombone: horn("trombone"),
+  clarinet: horn("clarinet"),
+  flute: horn("flute"),
+};
+
 /**
- * A bowed line's own voice (bowed.ts): the same soundfont, decoded once, with an envelope per
- * note (slurs, swells, vibrato, slides) instead of smplr's flat one. A smplr instrument with no
+ * A line's own voice (line.ts): the same soundfont, decoded once, with each note planned
+ * (slurs, swells, vibrato, slides) instead of smplr's flat one. A smplr instrument with no
  * samples of its own carries it, so its pan, level and reverb send work like any other's.
  */
-function bowed(instrument: InstrumentId, kit: SoundfontKit): PackSpec {
+function line(instrument: InstrumentId, kit: SoundfontKit, options: LineOptions): PackSpec {
   const name = SOUNDFONT_NAME[instrument];
   return {
-    pack: `bowed:${kit === "MusyngKite" ? "musyngkite" : "fluidr3"}:${name}`,
+    pack: `line:${kit === "MusyngKite" ? "musyngkite" : "fluidr3"}:${name}`,
     create(p) {
-      const Bowed = Instrument<object>((ctx, _opts, smplr) => {
+      const Line = Instrument<object>((ctx, _opts, smplr) => {
         const bus = ctx.createGain();
         bus.gain.value = SOUNDFONT_GAIN;
         smplr.output.addInsert(bus);
-        return loadBowedSamples(ctx, p.storage, name, kit, INSTRUMENTS[instrument].range, p.onProgress, loopSource(name, kit).loopDataUrl).then((samples) => {
-          setBowed(smplr, new BowedVoice(ctx, bus, samples));
+        return loadLineSamples(ctx, p.storage, name, kit, INSTRUMENTS[instrument].range, p.onProgress, loopSource(name, kit).loopDataUrl).then((samples) => {
+          setLine(smplr, new LineVoice(ctx, bus, samples, options));
         });
       });
-      return Bowed(p.ctx, { destination: p.destination, scheduler: p.scheduler, storage: p.storage, volume: p.volume, pan: p.pan });
+      return Line(p.ctx, { destination: p.destination, scheduler: p.scheduler, storage: p.storage, volume: p.volume, pan: p.pan });
     },
   };
 }
@@ -673,12 +690,12 @@ export function packChain(instrument: InstrumentId, sounds: Sounds = DEFAULT_SOU
       const voice = sounds.pad === "choir" ? "choir_aahs" : "string_ensemble_1";
       return [soundfont(voice, "MusyngKite"), soundfont(voice, "FluidR3_GM")];
     }
-    case "violin":
-      // its own bowed voice, or (if that can't load) the plain soundfont
-      return [bowed("violin", "MusyngKite"), soundfont("violin", "MusyngKite"), soundfont("violin", "FluidR3_GM")];
     default: {
       const name = SOUNDFONT_NAME[instrument];
-      return [soundfont(name, "MusyngKite"), soundfont(name, "FluidR3_GM")];
+      const plain = [soundfont(name, "MusyngKite"), soundfont(name, "FluidR3_GM")];
+      // a line's own voice, or (if that can't load) the plain soundfont
+      const options = LINES[instrument];
+      return options ? [line(instrument, "MusyngKite", options), ...plain] : plain;
     }
   }
 }
@@ -714,13 +731,16 @@ export const DEFAULT_VOLUME: Record<InstrumentId, number> = {
   piano: 106,
   bass: 125,
   drums: 80,
-  trumpet: 93,
-  sax: 83,
+  // up a touch since they play through their own voice: their notes no longer ring over each
+  // other, which had counted toward the loudness of a line
+  trumpet: 98,
+  sax: 87,
   trombone: 112,
   clarinet: 78,
   flute: 87,
   violin: 114,
-  cello: 85,
+  // up since its samples were evened out (evenOut in line.ts), which takes its hot octave down
+  cello: 91,
   guitar: 104,
   // matched again once its notes let go over 0.5 s instead of ringing out for 15 s (RELEASE_SEC),
   // which had left it 3 LU under the grand

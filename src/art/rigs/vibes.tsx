@@ -1,4 +1,5 @@
-import { L, S, ellipsePath, hash, mix, rectPath } from "../sketch";
+import { mix, rectPath } from "../sketch";
+import { Cup, Plate } from "./parts";
 import { clamp } from "../affine";
 import { ANCHOR } from "../animals";
 import { isBlack, keyUnits } from "../fingering";
@@ -58,8 +59,8 @@ export const vibes: Rig = {
   follow: "world",
   arm: { reach: 56 },
   seated: true,
+  shadow: 104,
   render(c: RigCtx) {
-    const s = hash(c.animal + "vibes");
     const nat: string[] = [];
     const acc: string[] = [];
     for (let p = LO; p <= HI; p++) {
@@ -72,14 +73,22 @@ export const vibes: Rig = {
     const metalInk = "#5d5870";
     const gold = "#e8c46a";
     const goldInk = "#9a7424";
-    // one resonator tube under every natural bar, longest in the bass
+    // one resonator tube under every natural bar, longest in the bass, and behind them the
+    // accidentals' own bank, in shade: a solid row, so the player isn't seen through the gaps
     const tubes: string[] = [];
-    for (let p = LO; p <= HI; p++) {
+    let bank = `M${X0 - 1} ${NAT_Y + 14} H${X1 + 1}`;
+    for (let p = HI; p >= LO; p--) {
       if (isBlack(p)) continue;
       const x = barX(p);
       const len = 30 - ((p - LO) / (HI - LO)) * 18;
-      tubes.push(`M${x.toFixed(1)} ${NAT_Y + 24} v${len.toFixed(1)}`);
+      tubes.push(`M${x.toFixed(1)} ${NAT_Y + 20} V${(NAT_Y + 24 + len).toFixed(1)}`);
+      bank += ` L${(x + BW / 2).toFixed(1)} ${(NAT_Y + 19 + len).toFixed(1)} L${(x - BW / 2).toFixed(1)} ${(NAT_Y + 19.8 + len).toFixed(1)}`;
     }
+    bank += " Z";
+    // the light down each bar
+    const glints = Array.from({ length: HI - LO + 1 }, (_, i) => LO + i)
+      .filter((p) => !isBlack(p))
+      .map((p) => `M${(barX(p) - BW * 0.24).toFixed(1)} ${NAT_Y + 8} V${(NAT_Y + barLen(p, false) - 3).toFixed(1)}`);
     const cordN: string[] = [];
     const cordA: string[] = [];
     for (let p = LO; p <= HI; p++) {
@@ -90,30 +99,35 @@ export const vibes: Rig = {
       // the damper pedal: a long bar near the floor, so the foot finds it wherever the player stands
       back: (
         <g ref={c.bag.r("pedal")}>
-          <L d="M30 236 L40 245 M210 236 L200 245" ink="#3b3446" seed={s + 9} w={1.6} />
-          <S d={rectPath(38, 243, 164, 3.4, 1.5)} ink="#3b3446" base="#8f8b99" seed={s + 10} w={1.2} />
+          <path d="M30 238 L40 244.5 M210 238 L200 244.5" stroke="#3b3446" strokeWidth={1.8} strokeLinecap="round" />
+          <Plate x={38} y={243} w={164} h={3.8} r={1.9} ink="#3b3446" fill="#a9a5b5" />
         </g>
       ),
       front: (
         <g>
-          {/* legs on little wheels */}
-          <L d="M26 214 L22 250 M214 214 L218 250 M26 236 H214" ink="#3b3446" seed={s} w={3} />
-          <S d={ellipsePath(22, 251, 4, 3)} ink="#3b3446" base="#6d6a75" seed={s + 7} w={1.2} />
-          <S d={ellipsePath(218, 251, 4, 3)} ink="#3b3446" base="#6d6a75" seed={s + 8} w={1.2} />
+          {/* legs on little wheels, braced low down */}
+          <path d="M26 212 L21 246 M214 212 L219 246 M24 238 H216" stroke="#3b3446" strokeWidth={4} strokeLinecap="round" fill="none" />
+          <path d="M26 212 L21 246 M214 212 L219 246 M24 238 H216" stroke="#6d6680" strokeWidth={1.8} strokeLinecap="round" fill="none" />
+          <Cup x={21} y={249.5} r={3.2} ink="#3b3446" fill="#8f8b99" />
+          <Cup x={219} y={249.5} r={3.2} ink="#3b3446" fill="#8f8b99" />
           {/* gold resonators hanging under the bars */}
-          <path d={tubes.join(" ")} stroke={goldInk} strokeWidth={BW * 0.62} strokeLinecap="round" />
-          <path d={tubes.join(" ")} stroke={gold} strokeWidth={BW * 0.42} strokeLinecap="round" />
-          {/* rails */}
-          <S d={rectPath(14, ACC_Y + 2, 212, 5, 2)} ink="#3b3446" base="#5b5468" seed={s + 1} w={1.4} />
-          <S d={rectPath(12, NAT_Y + 3, 216, 6, 2)} ink="#3b3446" base="#5b5468" seed={s + 2} w={1.4} />
+          <path d={bank} fill={mix(goldInk, "#2c2a35", 0.35)} stroke="#3b3446" strokeWidth={1.2} strokeLinejoin="round" />
+          <path d={tubes.join(" ")} stroke={mix(goldInk, "#2c2a35", 0.2)} strokeWidth={BW * 0.72} strokeLinecap="round" />
+          <path d={tubes.join(" ")} stroke={gold} strokeWidth={BW * 0.5} strokeLinecap="round" />
+          <path d={tubes.join(" ")} stroke="#fff6d8" strokeWidth={1} strokeOpacity={0.8} transform={`translate(${(-BW * 0.13).toFixed(2)} 0)`} strokeLinecap="round" />
+          {/* the frame: two rails between end blocks */}
+          <Plate x={15} y={ACC_Y + 2.5} w={210} h={4.4} r={2.2} ink="#3b3446" fill="#6d6680" />
+          <Plate x={13} y={NAT_Y + 3.5} w={214} h={5} r={2.5} ink="#3b3446" fill="#6d6680" />
+          <Plate x={11} y={ACC_Y - 1} w={6.4} h={NAT_Y - ACC_Y + 14} r={2.4} ink="#3b3446" fill="#5b5468" />
+          <Plate x={222.6} y={ACC_Y - 1} w={6.4} h={NAT_Y - ACC_Y + 14} r={2.4} ink="#3b3446" fill="#5b5468" />
           {/* bars: accidentals raised behind, naturals in front, each its own bar on the cord */}
-          <path d={acc.join(" ")} fill={mix(metal, "#2c2a35", 0.18)} stroke={metalInk} strokeWidth={1.1} />
-          <path d={nat.join(" ")} fill={metal} stroke={metalInk} strokeWidth={1.1} />
+          <path d={acc.join(" ")} fill={mix(metal, "#2c2a35", 0.16)} stroke={metalInk} strokeWidth={1} />
+          <path d={nat.join(" ")} fill={mix(metal, "#ffffff", 0.35)} stroke={metalInk} strokeWidth={1.1} />
+          <path d={glints.join(" ")} stroke="#ffffff" strokeWidth={1.3} strokeOpacity={0.9} strokeLinecap="round" />
           <path d={[...cordN, ...cordA].join(" ")} stroke="#2c2a35" strokeWidth={1.6} strokeLinecap="round" />
           {Array.from({ length: POOL }, (_, i) => (
             <rect key={i} ref={c.bag.r("bf" + i)} width={BW * 0.84} height={20} rx={1.5} fill={c.fill} style={{ opacity: 0 }} />
           ))}
-          <L d={`M${barX(LO) - 4} ${NAT_Y + 14} h3 M${barX(HI) + 1} ${NAT_Y + 9} h3`} ink={metalInk} seed={s + 3} w={1} op={0.5} />
         </g>
       ),
       held: (

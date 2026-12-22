@@ -131,6 +131,11 @@ export interface Pose {
 
 /** Per-sprite motion state. `pose` before the rig runs (it reads last frame's look), `settle` after. */
 export class Motion {
+  /**
+   * Less motion was asked for (prefers-reduced-motion): the bounce, the sway and the hops are let
+   * down to a trace. What the playing needs stays: the paws, and walking along to reach a far key.
+   */
+  calm = false;
   lean = 0;
   dip = 0;
   shift = 0;
@@ -193,6 +198,7 @@ export class Motion {
     // into the groove quickly, out of it slowly (a last nod or two as the take stops)
     this.groove += ((playing ? 1 : 0) - this.groove) * approach(dt, playing ? 0.3 : 0.7);
     const g = this.groove;
+    const live = this.calm ? 0.15 : 1;
     this.feat += ((s.featured ? 1 : 0) - this.feat) * approach(dt, 0.3);
     this.soft += ((playing && energy < 0.45 ? 1 : 0) - this.soft) * approach(dt, 0.4);
 
@@ -238,12 +244,14 @@ export class Motion {
         squash = -0.025 * Math.sin(Math.PI * k);
       } else if (T < 1.12) squash = Math.sin((Math.PI * (T - 1.0)) / 0.12) * 0.035;
     }
+    hop *= this.calm ? 0 : 1;
+    squash *= live;
     const cheering = cp >= 0 && cp < 1 ? 1 - cp : 0;
 
     // ── the groove: a bounce on the pulse from the knees, the head a touch behind ──
     const unit = pulseUnit(s.bpm || 120, s.beatsPerBar || 4);
     const listening = s.role === "rest";
-    const amp = (1.2 + 2.8 * energy) * (listening ? 0.6 : 1) * (1 + 0.2 * this.feat) * (sp.seated ? 0.8 : 1);
+    const amp = live * (1.2 + 2.8 * energy) * (listening ? 0.6 : 1) * (1 + 0.2 * this.feat) * (sp.seated ? 0.8 : 1);
     const lagBeats = (0.05 * (s.bpm || 120)) / 60;
     // a player phrasing with the whole body (a violinist) bounces less and doesn't rock to the bar
     const own = this.steady * (s.active.length || s.nextOnsetIn < 1 ? 1 : 0.5);
@@ -251,10 +259,10 @@ export class Motion {
     const headBob = g * amp * bounce(s.beat - lagBeats, unit) * (1 - 0.6 * own);
     // weight from foot to foot over the bar (on 1 and 3 in four); seated players just rock
     const barLen = s.beatsPerBar || 4;
-    const swayAmp = (sp.seated ? 0.7 : 1.4) * (0.6 + 0.6 * energy) * (1 - 0.8 * own);
+    const swayAmp = live * (sp.seated ? 0.7 : 1.4) * (0.6 + 0.6 * energy) * (1 - 0.8 * own);
     const groovSway = g * swayAmp * Math.cos((2 * Math.PI * s.beat) / (barLen % 2 === 0 ? barLen : barLen * 2) + ph * 0.5);
     // idle: slow breaths, an occasional shift of weight, a look about
-    const idle = 1 - g;
+    const idle = (1 - g) * live;
     const idleSway = idle * (Math.sin(t * 0.42 + ph * 6) * 1.1 + Math.sin(t * 0.97 + ph * 3) * 0.3) * (sp.seated ? 0.5 : 1);
     const idleBob = idle * Math.sin(t * 1.15 + ph * 4) * 0.7;
     const sway = groovSway + idleSway;
@@ -280,7 +288,7 @@ export class Motion {
     const headTurn = this.glance * (sp.follow === "head" ? 0.25 : 1);
 
     // ── body: breathing, the bounce and the rig's dip squash it about the feet (they stay planted) ──
-    const breath = Math.sin(t * (1.7 - 0.5 * g) + ph * 5) * (0.012 - 0.005 * g) + this.inhale * 0.03;
+    const breath = Math.sin(t * (1.7 - 0.5 * g) + ph * 5) * (0.012 - 0.005 * g) * (this.calm ? 0.4 : 1) + this.inhale * 0.03;
     const drop = this.dip + bodyBob + bow * 2.5 + nod * 0.6;
     const sy = 1 + breath - drop / SHOULDER_H - squash;
     const sx = 1 + this.inhale * 0.015 + squash * 0.6;
@@ -291,7 +299,7 @@ export class Motion {
       scl(1 + this.feat * 0.025, 1 + this.feat * 0.025, 120, GROUND),
     );
     const neckDrop = NECK_H * (1 - sy);
-    const tilt = g * Math.sin((Math.PI * s.beat) / unit) * (0.6 + 1.6 * energy) * (1 - 0.7 * own) + idle * Math.sin(t * 0.6 + ph * 7) * 2 - sway * 0.45;
+    const tilt = live * g * Math.sin((Math.PI * s.beat) / unit) * (0.6 + 1.6 * energy) * (1 - 0.7 * own) + idle * Math.sin(t * 0.6 + ph * 7) * 2 - sway * 0.45;
     const headDown = neckDrop + headBob + idleBob + bow * 5 + nod * 2.8;
     const headM = chain(tr(headTurn * 2.6, headDown), rot(tilt + headTurn * 4 + bow * 4, ANCHOR.neck.x, ANCHOR.neck.y));
     const charHead = chain(charM, headM);
@@ -310,7 +318,7 @@ export class Motion {
     const stride = Math.sin(Math.PI * this.stepPhase);
     const stepL = walking * Math.max(0, stride) * 9;
     const stepR = walking * Math.max(0, -stride) * 9;
-    const tap = sp.seated ? 0 : g * footLift(s.beat, unit) * (listening ? 10 : 6);
+    const tap = sp.seated ? 0 : live * g * footLift(s.beat, unit) * (listening ? 10 : 6);
 
     // ── follow-through: ears and tail lag the head and body ──
     const hy = headDown - hop;
@@ -339,14 +347,14 @@ export class Motion {
       if (sp.ears) this.ear[side].v += sp.ears === "floppy" ? -60 : -260;
       this.twitchAt = t + 2.5 + randAt(t, sp.seed + 1) * 5;
     }
-    const perk = Math.abs(this.glance) > 0.3 || (s.featured && playing) ? -4 : 0;
+    const perk = Math.abs(this.glance) > 0.3 || (s.featured && playing) ? -4 * live : 0;
     const earT = perk + this.soft * 5 + idle * 1.5 + cheering * -6 + bow * 6;
     const gain = sp.ears === "floppy" ? 0.09 : 0.025;
     const ears: [number, number] = [this.ear[0].step(earT, dt, headA * gain), this.ear[1].step(earT, dt, headA * gain * 0.9)];
     const earFlap = sp.ears === "flap" ? this.flap.step(g * 0.05 * bounce(s.beat - lagBeats * 2, unit) + cheering * 0.08, dt, -headA * 0.0004) : 0;
     // tail: swings with the sway a little behind it, wags in a cheer, swishes slowly at rest
-    const wag = cheering * Math.sin(t * 15) * 14;
-    const tailT = -sway * 4 + idle * Math.sin(t * 0.8 + ph * 2) * 5 + wag + g * Math.sin((Math.PI * s.beat) / unit) * 3;
+    const wag = live * cheering * Math.sin(t * 15) * 14;
+    const tailT = -sway * 4 + idle * Math.sin(t * 0.8 + ph * 2) * 5 + wag + live * g * Math.sin((Math.PI * s.beat) / unit) * 3;
     const tail = sp.tail ? this.tailS.step(tailT, dt, -bodyAA * 0.6 + headA * 0.02) : 0;
 
     return {

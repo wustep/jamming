@@ -91,7 +91,7 @@ export interface NoteEvent {
   art?: "accent" | "staccato" | "ghost" | "legato" | "pizz" | "roll";
   /** A note of a tune's written melody: the band's own fixes never move it. */
   written?: true;
-  /** Bowed in the same stroke as the note before it (a slur): no new attack, no change of bow. */
+  /** Slurred to the note before it, under one bow or on one breath: no new attack. */
   slur?: true;
   /** Part of a drum fill or roll, by name (patterns/drums.ts marks them, so teach.ts can say which). */
   move?: DrumMove;
@@ -250,6 +250,14 @@ export interface Frame {
   slots: Record<string, Role>[];
   /** Bars of rhythm-section intro before a standard's first chorus (the form starts after them). */
   intro?: number;
+  /** The key change into the last chorus: from `bar` on, everything is `semis` higher, in `key`. */
+  lift?: Lift;
+}
+
+export interface Lift {
+  bar: number;
+  semis: number;
+  key: KeySig;
 }
 
 /** One generated, playable chart. */

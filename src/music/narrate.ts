@@ -25,6 +25,7 @@ const OPENERS: Record<string, string[]> = {
 const SOLO_PLAIN = ["My chorus.", "Let me take this one.", "My turn."];
 const HEAD = ["Here's the tune.", "This is how it goes.", "Listen to this one."];
 const OUT = ["Back to the tune.", "Taking it home.", "One more time through the tune."];
+const LIFT = ["Up a step for the last one!", "Key change! Everybody up."];
 const TAG = ["Again, the last bit!", "Once more…"];
 const VAMP = ["Vamp till ready.", "Just the groove for a bit."];
 const LAYERED = ["I'll start. Come in one at a time.", "Me first. The rest of you, one by one."];
@@ -96,7 +97,7 @@ export function narrateLocal(frame: Frame, plan: BarPlan[], members: Member[], r
         break;
       }
       case "out":
-        say(who ?? leader, rng.pick(OUT), "jam", s.start);
+        say(who ?? leader, rng.pick(frame.lift?.bar === s.start ? LIFT : OUT), "jam", s.start);
         break;
       case "tag":
         say(who ?? leader, rng.pick(TAG), "jam", s.start);
