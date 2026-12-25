@@ -4,6 +4,7 @@ import { makeRng } from "@/music/rng";
 import type { AnimalId } from "@/music/types";
 import { hz, pluck, SAMPLE_RATE, strike, type Stroke } from "./resonance";
 import type { VoiceNote } from "./score";
+import type { Mix } from "./settings";
 
 // Pan, gain, room send, echo send. Keep the bass and kick close to the middle
 // and out of the long tails. The three guitar amps occupy different spaces.
@@ -61,7 +62,23 @@ const PARTIALS = {
   raccoon: [1, 0.68, 0.46, 0.18, 0, 0.06, 0, 0.12],
 };
 
-export function createVoices(ctx: BaseAudioContext, output: AudioNode, tempo: number) {
+/** Gains for each fader position. All of them are neutral at 0.5. */
+export function desk({ space, tone, drums }: Mix) {
+  const fader = (x: number, top: number) => x < 0.5 ? (2 * x) ** 1.5 : 1 + (2 * x - 1) * (top - 1);
+  return {
+    // Moving away from the band turns the hall and echoes up and the stage down.
+    wet: fader(space, 1.9),
+    dry: 1 - Math.max(0, 2 * space - 1) * 0.3,
+    // Decibels above the presence range, from a blanket over the amps to open air.
+    shelf: (2 * tone - 1) * (tone < 0.5 ? 18 : 6),
+    kit: fader(drums, 1.7),
+  };
+}
+
+/** How long a fader takes to cover most of the way to its new place, in seconds. */
+const GLIDE = 0.25;
+
+export function createVoices(ctx: BaseAudioContext, output: AudioNode, spb: number, mix: Mix) {
   function gain(value: number) {
     const node = ctx.createGain();
     node.gain.value = value;
@@ -83,36 +100,51 @@ export function createVoices(ctx: BaseAudioContext, output: AudioNode, tempo: nu
   }
 
   // Soft knee on just the loudest transients, with headroom for the tails.
+  const start = desk(mix);
   const master = gain(0.5);
   const limiter = shape(x => {
     const peak = 2 * Math.abs(x);
     return peak < 0.62 ? 2 * x : Math.sign(x) * (0.62 + 0.26 * Math.tanh((peak - 0.62) / 0.26));
   });
-  master.connect(limiter).connect(output);
+  const shelf = filter("highshelf", 1700);
+  shelf.gain.value = start.shelf;
+  master.connect(shelf).connect(limiter).connect(output);
+  // The stage as it is and the space around it, with the kit on a fader of its own.
+  const dry = gain(start.dry);
+  const wet = gain(start.wet);
+  dry.connect(master);
+  wet.connect(master);
+  const kit = gain(start.kit);
   // Sum just the reverb send to mono before it excites both banks of
   // the hall. Keep bass out of the long wash and let the pick stay dry.
   const room = filter("highpass", 195);
   room.channelCountMode = "explicit";
   room.channelCount = 1;
-  room.connect(filter("lowpass", 3900)).connect(hall(ctx)).connect(master);
+  room.connect(filter("lowpass", 3900)).connect(hall(ctx)).connect(wet);
   const split = ctx.createChannelSplitter(2);
   const reverse = ctx.createChannelMerger(2);
   const echo = makeEchoBus(ctx, split, room);
-  echo.delay.delayTime.value = echoSeconds(60 / tempo);
+  echo.delay.delayTime.value = echoSeconds(spb);
   split.connect(reverse, 0, 1);
   split.connect(reverse, 1, 0);
-  reverse.connect(master);
+  reverse.connect(wet);
+  kit.connect(dry);
+  kit.connect(gain(MIX.owl[2])).connect(room);
 
   const inputs = new Map<string, { input: GainNode; send?: GainNode; guitar: boolean }>();
   function channel(animal: AnimalId, pitch: number) {
     const key = animal === "owl" ? animal + pitch : animal;
     const existing = inputs.get(key);
     if (existing) return existing;
-    const [pan, level, wet, delay] = MIX[animal];
+    const [pan, level, reverb, delay] = MIX[animal];
     const position = ctx.createStereoPanner();
     position.pan.value = animal === "owl" ? KIT_PAN[pitch] ?? pan : pan;
-    position.connect(master);
-    position.connect(gain(wet)).connect(room);
+    if (animal === "owl") {
+      position.connect(kit);
+    } else {
+      position.connect(dry);
+      position.connect(gain(reverb)).connect(room);
+    }
     const send = delay ? gain(delay) : undefined;
     if (send) position.connect(send).connect(echo.input);
     const input = gain(level);
@@ -237,6 +269,18 @@ export function createVoices(ctx: BaseAudioContext, output: AudioNode, tempo: nu
 
   return {
     play,
+    /** Move the faders under whatever is ringing, without a step in the sound. */
+    setMix(next: Mix) {
+      const to = desk(next);
+      for (const [param, value] of [[wet.gain, to.wet], [dry.gain, to.dry], [kit.gain, to.kit], [shelf.gain, to.shelf]] as const) {
+        param.setTargetAtTime(value, ctx.currentTime, GLIDE);
+      }
+    },
+    /** Keep the repeats a dotted eighth apart while the band changes pace. */
+    follow(from: number, to: number, start: number, end: number) {
+      echo.delay.delayTime.setValueAtTime(echoSeconds(from), start);
+      echo.delay.delayTime.linearRampToValueAtTime(echoSeconds(to), end);
+    },
     dispose() {
       echo.delay.disconnect();
       master.disconnect();

@@ -16,6 +16,7 @@ export function framesFor(music: Movement, members = BAND) {
     }
     // Follow the sung line even when nobody is recording. The shared puppet
     // cues glances and accents from the featured player in the bar plan.
+    if (music.leads[first]) continue;
     if (note.art === "legato" || (note.animal === "fox" && note.dur === 0.25)
       || (note.animal === "bear" && note.start >= music.beats - 32)) {
       plan[first].roles[note.animal] = "lead";
@@ -23,9 +24,13 @@ export function framesFor(music: Movement, members = BAND) {
   }
   for (const loop of music.loops) {
     for (let bar = loop.start / 4; bar * 4 < loop.start + loop.length; bar++) {
-      plan[bar].roles[loop.animal] = "lead";
+      if (!music.leads[bar]) plan[bar].roles[loop.animal] = "lead";
     }
   }
+  // Everyone turns to the player the listener picked out.
+  music.leads.forEach((animal, bar) => {
+    if (animal) plan[bar].roles[animal] = "lead";
+  });
   return new FrameComputer({
     members,
     parts,

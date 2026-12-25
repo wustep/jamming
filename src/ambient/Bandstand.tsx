@@ -55,6 +55,7 @@ export const Bandstand = memo(function Bandstand({ player }: { player: RefObject
   const sprites = useRef(new Map<AnimalId, SpriteHandle>());
   const pedals = useRef(new Map<AnimalId, PedalHandle>());
   const evening = useRef<EveningHandle>(null);
+  const light = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const el = canvas.current!;
@@ -77,19 +78,27 @@ export const Bandstand = memo(function Bandstand({ player }: { player: RefObject
     let movement: Movement;
     let frames: ReturnType<typeof framesFor>;
     let raf = 0, last = -Infinity;
+    let sky: number | undefined;
     const draw = (now: number) => {
       raf = requestAnimationFrame(draw);
       if (!player.current || now - last < 1000 / 30 - 1) return;
+      const elapsed = Math.min(1, (now - last) / 1000);
       last = now;
       const position = player.current.position();
-      const { beat, playing, seconds } = position;
+      const { beat, playing, seconds, spb, guide } = position;
       if (position.movement !== movement) {
         movement = position.movement;
         frames = framesFor(movement, members);
       }
-      const spb = 60 / movement.tempo;
+      // The light follows the mood of the phrase being played, a few seconds behind it.
+      const mood = 2 * guide.mood - 1;
+      const before = sky;
+      sky = sky === undefined ? mood : playing ? sky + (mood - sky) * (1 - Math.exp(-elapsed / 2.5)) : sky;
+      if (Math.abs(mood - sky) < 0.002) sky = mood;
+      if (sky !== before) light.current!.style.setProperty("--sky", sky.toFixed(3));
       for (const [animal, sprite] of sprites.current) {
         const state = frames.compute(animal, beat, playing, spb);
+        state.bpm = 60 / spb;
         sprite.update(state);
         const pedal = pedals.current.get(animal);
         if (!pedal) continue;
@@ -113,6 +122,12 @@ export const Bandstand = memo(function Bandstand({ player }: { player: RefObject
   return (
     <div className={styles.scene}>
       <canvas ref={canvas} aria-hidden />
+      {/* Under the lamps, the boat and the fireflies, so they still glow after dark. */}
+      <div ref={light}>
+        <div className={styles.night} />
+        <div className={styles.dusk} />
+        <div className={styles.dawn} />
+      </div>
       {stage && <Evening ref={evening} view={stage.view} />}
       <div className={styles.tooth} style={{ backgroundImage: PAPER_TOOTH }} />
       {stage?.players.map(({ member: { animal, instrument }, x, feet, size }) => (
