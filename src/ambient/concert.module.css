@@ -1,0 +1,132 @@
+.concert {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  isolation: isolate;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.scene {
+  --stage-shade: #493545;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+.scene canvas, .scene > svg, .tooth {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.tooth {
+  opacity: 0.16;
+}
+
+.seat {
+  position: absolute;
+}
+
+.seat svg {
+  width: 100%;
+  height: auto;
+}
+
+.pedal, .wash {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+}
+
+.wash {
+  z-index: -1;
+}
+
+.dock, .reveal {
+  position: absolute;
+  bottom: max(var(--space-l), env(safe-area-inset-bottom));
+}
+
+.reveal {
+  right: max(var(--space-l), env(safe-area-inset-right));
+  display: grid;
+  place-items: center;
+  width: var(--space-xxl);
+  height: var(--space-xxl);
+  cursor: pointer;
+  opacity: 0;
+  border-radius: var(--radius-full);
+  background: var(--neutral-1-transparent);
+  transition: opacity var(--motion-duration) var(--motion-easing);
+}
+
+/* Let a tap all the way into the corner reach the same control. */
+.reveal::after {
+  content: "";
+  position: absolute;
+  inset: 0 calc(-1 * max(var(--space-l), env(safe-area-inset-right)))
+    calc(-1 * max(var(--space-l), env(safe-area-inset-bottom))) 0;
+}
+
+.reveal:focus-visible {
+  opacity: 1;
+  background: var(--neutral-1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reveal:hover {
+    opacity: 0.75;
+  }
+}
+
+.dock {
+  z-index: 1;
+  left: 50%;
+  transform: translateX(-50%);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-m);
+}
+
+.controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xxs);
+  padding: var(--space-xs) var(--space-s);
+}
+
+.controls button {
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  cursor: pointer;
+  border-radius: var(--radius-full);
+}
+
+.controls button:first-child {
+  background: var(--color-2);
+  background-clip: content-box;
+  padding: var(--space-xxs);
+}
+
+.controls input {
+  height: 2.75rem;
+  width: clamp(3rem, 25vw, 7rem);
+  cursor: pointer;
+}
+
+/* Keep the front row and its pedals visible on shorter screens. */
+@media (max-height: 810px) {
+  .dock {
+    top: max(var(--space-xs), env(safe-area-inset-top));
+    bottom: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .reveal, .controls button {
+    transition: none;
+  }
+}

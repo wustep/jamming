@@ -4,7 +4,7 @@ import { DYNAMIC_ENERGY } from "@/music/context";
 import { INSTRUMENTS, isCymbal } from "@/music/instruments";
 import { isFeaturedRole } from "@/music/realize";
 import { STYLES } from "@/music/styles";
-import type { ActiveNote, MemberFrameState, NoteEvent, OnsetInfo, Score, UpcomingOnset } from "@/music/types";
+import type { ActiveNote, BarPlan, Frame, MemberFrameState, NoteEvent, OnsetInfo, Score, UpcomingOnset } from "@/music/types";
 
 // Turns the score + playhead into per-member animation state every frame.
 // Notes are pre-sorted with their *felt* (swung) times so motion lines up with what you hear,
@@ -32,18 +32,25 @@ interface Track {
   };
 }
 
+/** A performance with timing and dynamics already applied by the players. */
+interface Performance extends Pick<Score, "members" | "parts"> {
+  frame: Pick<Frame, "tempo" | "bars" | "meter" | "style">;
+  plan: (Pick<BarPlan, "roles"> & { energy: number })[];
+}
+
 export class FrameComputer {
   private tracks = new Map<string, Track>();
-  constructor(public score: Score) {
+  constructor(public score: Score | Performance) {
     for (const m of score.members) {
       const spb = 60 / (score.frame.tempo || 120);
       const range = m.instrument === "drums" ? null : INSTRUMENTS[m.instrument]?.range;
-      const pocket = pocketOf(score, m.id);
+      const pocket = "swing" in score ? pocketOf(score, m.id) : () => 0;
+      const swing = "swing" in score ? score.swing : 0.5;
       const felt = (score.parts[m.id] ?? []).map((x) => {
         // the same swing and pocket the audio engine plays
         const shift = pocket(x) / spb;
-        const s = applyFeel(x.start, score.swing) + shift;
-        let e = Math.max(s + 0.05, applyFeel(x.start + x.dur, score.swing) + shift);
+        const s = applyFeel(x.start, swing) + shift;
+        let e = Math.max(s + 0.05, applyFeel(x.start + x.dur, swing) + shift);
         // mirror the audio engine's articulation lengths
         if (x.art === "staccato") e = s + Math.max(0.05, (e - s) * 0.5);
         if (x.art === "pizz") e = Math.min(e, s + 0.9 / spb);
@@ -152,7 +159,7 @@ export class FrameComputer {
       nextOnsetIn: Infinity,
       nextPitch: null,
       role,
-      energy: DYNAMIC_ENERGY[bp?.dynamic ?? "mf"],
+      energy: bp && "energy" in bp ? bp.energy : DYNAMIC_ENERGY[bp?.dynamic ?? "mf"],
       featured: isFeaturedRole(role),
       lookX: this.lookX(memberId, bar),
       mallets: !!STYLES[score.frame.style]?.mallets,
