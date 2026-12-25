@@ -27,6 +27,10 @@ Live: https://jamming.wustep.me
 
 Bruno (bear), Lily (frog), Hoot (owl), Rusty (fox), Mochi (cat), Clover (rabbit), Tuck (elephant), Pip (penguin), Olive (sheep), Rocco (raccoon) and Fern (deer). Each has a default instrument, and any of them can play any of the 14 instruments. Rocco plays a drawbar organ with a rotating speaker; Fern holds the harmony on a string machine. Olive the cellist plays countermelodies, bowed pads, and pizzicato comping. She takes over the bass line only when the band has no bassist.
 
+## Jamming Ambient
+
+Open `/ambient` for an endless lakeside post-rock concert. All eleven players build a new piece together in your browser. Playback starts on arrival. If your browser blocks autoplay, tap, click, or press any key anywhere on the page. Press **U** or tap the lower-right corner to show or hide the controls.
+
 ## Develop
 
 ```bash
