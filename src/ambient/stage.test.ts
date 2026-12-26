@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ANIMAL_LIST } from "@/music/instruments";
-import { compose } from "./score";
+import { compose, steady } from "./score";
+import { GUIDE } from "./settings";
 import { framesFor, pedalAt, stageLayout } from "./stage";
 
 describe("the lakeside stage", () => {
@@ -50,5 +51,14 @@ describe("the lakeside stage", () => {
     expect(music.notes.some((n) => n.animal === "fox" && n.loop && n.start <= beat && n.start + n.dur > beat)).toBe(true);
     expect(frames.compute("fox", beat, true, spb).active).toHaveLength(0);
     expect(pedalAt(music, "fox", end)).toBeNull();
+  });
+
+  it("looks to the player the listener picked out", () => {
+    const music = compose(31, 0, steady({ ...GUIDE, lead: "penguin" }));
+    const frames = framesFor(music);
+    for (let beat = 0; beat < music.beats; beat += 4) {
+      expect(frames.compute("penguin", beat, true, 1).featured).toBe(true);
+      expect(frames.compute("fox", beat, true, 1).featured).toBe(false);
+    }
   });
 });

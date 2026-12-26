@@ -29,7 +29,14 @@ Bruno (bear), Lily (frog), Hoot (owl), Rusty (fox), Mochi (cat), Clover (rabbit)
 
 ## Jamming Ambient
 
-Open `/ambient` for an endless lakeside post-rock concert. All eleven players build a new piece together in your browser. Playback starts on arrival. If your browser blocks autoplay, tap, click, or press any key anywhere on the page. Press **U** or tap the lower-right corner to show or hide the controls.
+Open `/ambient` for an endless lakeside post-rock concert. All eleven players build a new piece together in your browser. Playback starts on arrival. If your browser blocks autoplay, tap, click, or press any key anywhere on the page. Press **U** or tap the lower-right corner to show or hide the controls. On a touch screen the button for them shows on arrival and after any tap. **Space** plays and pauses.
+
+**S**, or the faders button in the controls, opens the music settings. They come in two kinds, and both are kept in this browser:
+
+- **Next phrase** gives the band a direction. The players finish the four bars they're in, then follow, and a setting stays uncoloured until they do. *Energy* thins the band to a murmur or fills its quiet stretches, swelling or settling over the phrase. *Mood* trades chords for their relative minors or majors, and the light over the lake goes with it. *Pace* leans the tempo up to a fifth slower or faster. *Lead* hands the tune to the guitar, piano, violin or vibraphone.
+- **Right now** moves a fader under whatever is ringing: *Space* (hall and echoes), *Tone* and *Drums*.
+
+In the middle, every setting plays the piece as written. A direction is a turn in the score (`Course` in `src/ambient/score.ts`): composing the same seed again with one more turn keeps every note before it, so the player can swap the rest of the movement while it's being played.
 
 ## Develop
 
